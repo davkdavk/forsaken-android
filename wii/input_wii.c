@@ -11,6 +11,9 @@
 #include "new3d.h"
 #include "oct2.h"
 #include "wii.h"
+#include "config.h"
+#include "controls_screen.h"
+extern USERCONFIG Config;
 
 #include <gccore.h>
 #include <malloc.h>
@@ -346,6 +349,16 @@ bool handle_events( void )
 	read_cube();
 	read_script();
 
+#ifdef CONTROLS_PICTURE
+	if( ControlsScreenOpen() )
+	{
+		if( (now.accept && !before.accept) || (now.back && !before.back) || (now.menu && !before.menu) )
+			ControlsScreenClose();
+		return true;
+	}
+	if( Config.invert_pitch )
+		now.ship.pitch = -now.ship.pitch;
+#endif
 	if( CurrentMenu )
 		menu_buttons = true;
 	else if( !now.ship.fire_primary && !now.ship.fire_secondary )

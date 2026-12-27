@@ -6,7 +6,7 @@ include $(DEVKITPPC)/wii_rules
 .DEFAULT_GOAL := all
 
 ROOT    := ..
-OUT     := wii_build$(if $(LEAKS),_leaks)
+OUT     := wii_build$(if $(LEAKS),_leaks)$(if $(PICTURE),_picture)
 # Parts for other systems, or replaced by the files here.
 SKIP    := android_input.c breakpad.cpp input_dinput.c input_sdl.c main_sdl.c net_enet.c net_enet_2.c net_tracker.c \
            render_disabled.c render_gl1.c render_gl2.c render_gl3.c render_gl_shared.c sound_dsound.c sound_openal.c \
@@ -23,6 +23,9 @@ LDFLAGS := -L$(LIBOGC_LIB) -L$(DEVKITPPC)/powerpc-eabi/lib -g $(MACHDEP) -T $(DE
 ifdef LEAKS
 CFLAGS  += -DLEAKS
 LDFLAGS += -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=memalign,--wrap=free
+endif
+ifdef PICTURE
+CFLAGS  += -DCONTROLS_PICTURE
 endif
 LIBS    := -lwiiuse -lbte -lasnd -lfat -logc -lm
 

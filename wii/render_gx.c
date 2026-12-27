@@ -9,6 +9,7 @@
 #include "util.h"
 #include "file.h"
 #include "wii.h"
+#include "controls_screen.h"
 
 #include <gccore.h>
 #include <malloc.h>
@@ -124,6 +125,9 @@ void sdl_render_present( render_info_t *info )
 	const u64 cpu_done = gettime();
 	u64 all_done;
 
+#ifdef CONTROLS_PICTURE
+	ControlsScreenDraw();
+#endif
 	GX_DrawDone();
 	all_done = gettime();
 	while( next == shown || next == waiting )
