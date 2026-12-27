@@ -19,6 +19,7 @@
 #include <xsdk/shader.h>
 #include <xsdk/splash.h>
 #include <xsdk/texture.h>
+#include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
@@ -67,6 +68,8 @@ bool SetTextScale( SLIDER *slider );
 extern int Antialiasing;	// title.c
 static XsdkCommandBuffer commands[FRAMES];
 static uint32_t samples;
+extern int Relief;	// title.c: walls with height maps
+_Static_assert( (int) GAME_VERT_PUSH == (int) RELIEF_VERT_PUSH, "one matrix for both" );
 static uint32_t most_used, most_words;
 
 static uint32_t frame_copy( const void *from, uint32_t bytes )
@@ -136,15 +139,35 @@ void render_set_filter( bool red, bool green, bool blue ) { state.colours = red 
 /////////////////////////////////////////////////////////////////////////////
 // The screen
 
-static XsdkShader vertex_shaders[2];	// for LVERTEX, and for TLVERTEX, which has one more number
-static struct { XsdkShader shader; const XsdkBuiltShader *built; } pixel_shaders[3];
-enum { PLAIN, PICTURE, CUTOUT };
+static XsdkShader vertex_shaders[3];	// for LVERTEX, for TLVERTEX, which has one more number, and for walls with relief
+static struct { XsdkShader shader; const XsdkBuiltShader *built; } pixel_shaders[5];
+enum { PLAIN, PICTURE, CUTOUT, RELIEF, RELIEF_CUTOUT };
 static uint32_t width = 1280, height = 720, screen_address;
 static bool video_open, frame_open;
 static void video_stop( void );
 static render_viewport_t viewport;
 static bool viewport_changed = true, matrix_changed = true;
 static int shader_now = -1;
+
+// A wall with a height map is drawn from two streams, a corner for each corner of each triangle: what the game may
+// change, copied for each frame, and how the picture lies on the wall, made once.
+typedef struct { float x, y, z; COLOR color; float tu, tv; uint32_t piece; } wall_t;
+typedef struct { float across[3], down[3], out[3]; } lie_t;
+
+static bool load_relief_shader( void )
+{
+	static const XsdkVertexElement layout[7] = {
+		{ .usage = XSDK_USAGE_POSITION, .format = XSDK_VERTEX_FLOAT3, .offset_bytes = offsetof( wall_t, x ) },
+		{ .usage = XSDK_USAGE_COLOR, .format = XSDK_VERTEX_UBYTE4N, .offset_bytes = offsetof( wall_t, color ) },
+		{ .usage = XSDK_USAGE_TEXCOORD, .format = XSDK_VERTEX_FLOAT2, .offset_bytes = offsetof( wall_t, tu ) },
+		{ .usage = XSDK_USAGE_TEXCOORD, .usage_index = 1, .format = XSDK_VERTEX_UBYTE4N, .offset_bytes = offsetof( wall_t, piece ) },
+		{ .usage = XSDK_USAGE_TEXCOORD, .usage_index = 2, .format = XSDK_VERTEX_FLOAT3, .stream = 1, .offset_bytes = offsetof( lie_t, across ) },
+		{ .usage = XSDK_USAGE_TEXCOORD, .usage_index = 3, .format = XSDK_VERTEX_FLOAT3, .stream = 1, .offset_bytes = offsetof( lie_t, down ) },
+		{ .usage = XSDK_USAGE_TEXCOORD, .usage_index = 4, .format = XSDK_VERTEX_FLOAT3, .stream = 1, .offset_bytes = offsetof( lie_t, out ) } };
+	static const uint32_t strides[2] = { sizeof(wall_t), sizeof(lie_t) };
+	return NT_SUCCESS( xsdk_shader_load( &vertex_shaders[2], relief_vert.container, relief_vert.container_bytes ) ) &&
+		NT_SUCCESS( xsdk_shader_set_vertex_layout( &vertex_shaders[2], layout, 7, strides ) );
+}
 
 static bool load_shaders( void )
 {
@@ -158,11 +181,15 @@ static bool load_shaders( void )
 	pixel_shaders[PLAIN].built = &plain_frag;
 	pixel_shaders[PICTURE].built = &picture_frag;
 	pixel_shaders[CUTOUT].built = &cutout_frag;
+	pixel_shaders[RELIEF].built = &relief_frag;
+	pixel_shaders[RELIEF_CUTOUT].built = &relief_cutout_frag;
+	if( !load_relief_shader() )
+		return false;
 	for( i = 0; i < 2; i++ )
 		if( !NT_SUCCESS( xsdk_shader_load( &vertex_shaders[i], game_vert.container, game_vert.container_bytes ) ) ||
 			!NT_SUCCESS( xsdk_shader_set_vertex_layout( &vertex_shaders[i], layouts[i], 3, &strides[i] ) ) )
 			return false;
-	for( i = 0; i < 3; i++ )
+	for( i = 0; i < 5; i++ )
 		if( !NT_SUCCESS( xsdk_shader_load( &pixel_shaders[i].shader, pixel_shaders[i].built->container, pixel_shaders[i].built->container_bytes ) ) )
 			return false;
 	return true;
@@ -170,7 +197,7 @@ static bool load_shaders( void )
 
 static uint32_t texture_memory;
 #define DEAD 512
-static struct { XsdkTexture texture; uint32_t frame; } dead[DEAD];
+static struct { XsdkTexture texture; volatile uint32_t *memory; uint32_t frame; } dead[DEAD];
 static int dead_count;
 
 static void bury( void )
@@ -178,7 +205,12 @@ static void bury( void )
 	int i, kept = 0;
 	for( i = 0; i < dead_count; i++ )
 		if( frame_number - dead[i].frame > FRAMES )
-			xsdk_texture_free( &dead[i].texture );
+		{
+			if( dead[i].memory )
+				xsdk_gpu_free( dead[i].memory );
+			else
+				xsdk_texture_free( &dead[i].texture );
+		}
 		else
 			dead[kept++] = dead[i];
 	dead_count = kept;
@@ -403,6 +435,19 @@ static void send_matrix( void )
 	multiply( half, world.m, view.m );
 	multiply( all, half, projection.m );
 	xsdk_gpu_set_vertex_constants( GAME_VERT_PUSH, &all[0][0], 4 );
+	if( Relief )
+	{
+		// The eye is what the first two take to nought: undone, by Cramer's rule.
+		float (*m)[4] = half, eye[4] = { 0, 0, 0, 1 }, c[3][3], det;
+		int i, j;
+		for( i = 0; i < 3; i++ )
+			for( j = 0; j < 3; j++ )
+				c[i][j] = m[(i + 1) % 3][(j + 1) % 3] * m[(i + 2) % 3][(j + 2) % 3] - m[(i + 1) % 3][(j + 2) % 3] * m[(i + 2) % 3][(j + 1) % 3];
+		det = m[0][0] * c[0][0] + m[0][1] * c[0][1] + m[0][2] * c[0][2];
+		for( i = 0; det && i < 3; i++ )
+			eye[i] = -(m[3][0] * c[i][0] + m[3][1] * c[i][1] + m[3][2] * c[i][2]) / det;
+		xsdk_gpu_set_vertex_constants( GAME_VERT_PUSH + 4, eye, 1 );
+	}
 	matrix_changed = false;
 }
 
@@ -438,8 +483,8 @@ static void use_shader( int which, bool flat )
 	if( shader_now == which * 2 + flat )
 		return;
 	shader_now = which * 2 + flat;
-	xsdk_gpu_set_shaders( &vertex_shaders[flat], &pixel_shaders[which].shader );
-	xsdk_built_shader_set_literals( &game_vert );
+	xsdk_gpu_set_shaders( &vertex_shaders[which >= RELIEF ? 2 : flat], &pixel_shaders[which].shader );
+	xsdk_built_shader_set_literals( which >= RELIEF ? &relief_vert : &game_vert );
 	xsdk_built_shader_set_literals( pixel_shaders[which].built );
 }
 
@@ -509,6 +554,10 @@ typedef struct
 	XsdkTexture texture;
 	XsdkSamplerState sampler;
 	bool ready;
+	XsdkTexture relief;		// its height map (relief/relief.py), if it has one
+	XsdkSamplerState relief_sampler;
+	bool has_relief;
+	uint8_t pieces[64][4];
 } picture_t;
 
 // Frames already queued may still read a texture, so it is freed some frames later.
@@ -521,65 +570,92 @@ static void throw_away( XsdkTexture *texture )
 		return;
 	}
 	dead[dead_count].texture = *texture;
+	dead[dead_count].memory = NULL;
 	dead[dead_count++].frame = frame_number;
 }
 
-static bool load_texture( picture_t *t, const char *name, u_int16_t *w, u_int16_t *h, bool *colourkey )
+static bool read_texture( const char *path, XsdkTexture *made, texture_header_t *head, uint8_t (*pieces)[4] )
 {
 	static const uint32_t formats[3] = { XSDK_FORMAT_A8R8G8B8, XSDK_FORMAT_DXT1, XSDK_FORMAT_DXT5 };
-	const XsdkSampler sampler = { .mag_filter = XSDK_FILTER_LINEAR, .min_filter = XSDK_FILTER_LINEAR, .mip_filter = XSDK_FILTER_LINEAR,
-		.address_u = XSDK_ADDRESS_WRAP, .address_v = XSDK_ADDRESS_WRAP, .max_anisotropy = 4 };
-	char path[256];
-	texture_header_t head;
-	XsdkTexture made;
 	uint8_t *data = NULL, *at;
 	uint32_t level, lw, lh;
-	FILE *f;
-
-	Change_Ext( name, path, ".XTX" );
-	f = file_open( path, "rb" );
+	char tile[4];
+	bool ok = true;
+	FILE *f = file_open( (char *) path, "rb" );
 	if( !f )
-	{
-		DebugPrintf( "texture not found: %s\n", path );
 		return false;
-	}
-	if( fread( &head, 1, sizeof(head), f ) == sizeof(head) && !memcmp( head.magic, "XTX1", 4 ) && head.format < 3 && head.size < 32 * 1024 * 1024 )
+	if( fread( head, 1, sizeof(*head), f ) == sizeof(*head) && !memcmp( head->magic, "XTX1", 4 ) && head->format < 3 && head->size < 32 * 1024 * 1024 )
 	{
-		data = malloc( head.size );
-		if( data && fread( data, 1, head.size, f ) != head.size )
+		data = malloc( head->size );
+		if( data && fread( data, 1, head->size, f ) != head->size )
 		{
 			free( data );
 			data = NULL;
 		}
 	}
+	if( data && pieces )
+		ok = fread( tile, 1, 4, f ) == 4 && !memcmp( tile, "TILE", 4 ) && fread( pieces, 1, 256, f ) == 256;
 	fclose( f );
-	if( !data || !NT_SUCCESS( xsdk_texture_create( &made, formats[head.format], head.real_width, head.real_height, head.levels, true ) ) )
+	if( !data || !ok || !NT_SUCCESS( xsdk_texture_create( made, formats[head->format], head->real_width, head->real_height, head->levels, true ) ) )
 	{
 		free( data );
 		DebugPrintf( "texture failed: %s\n", path );
 		return false;
 	}
-	for( level = 0, at = data, lw = head.real_width, lh = head.real_height; level < head.levels; level++ )
+	for( level = 0, at = data, lw = head->real_width, lh = head->real_height; level < head->levels; level++ )
 	{
-		const uint32_t blocks_x = head.format ? (lw + 3) / 4 : lw, blocks_y = head.format ? (lh + 3) / 4 : lh;
-		const uint32_t row = blocks_x * (head.format == 0 ? 4 : head.format == 1 ? 8 : 16);
-		xsdk_texture_upload( &made, level, at, row );
+		const uint32_t blocks_x = head->format ? (lw + 3) / 4 : lw, blocks_y = head->format ? (lh + 3) / 4 : lh;
+		const uint32_t row = blocks_x * (head->format == 0 ? 4 : head->format == 1 ? 8 : 16);
+		xsdk_texture_upload( made, level, at, row );
 		at += row * blocks_y;
 		if( lw > 1 ) lw /= 2;
 		if( lh > 1 ) lh /= 2;
 	}
 	free( data );
+	texture_memory += made->size_bytes;
+	xsdk_gpu_invalidate( made->address, made->size_bytes );
+	return true;
+}
+
+static void release_pictures( picture_t *t )
+{
 	if( t->ready )
 		throw_away( &t->texture );
+	if( t->has_relief )
+		throw_away( &t->relief );
+	t->ready = t->has_relief = false;
+}
+
+static bool load_texture( picture_t *t, const char *name, u_int16_t *w, u_int16_t *h, bool *colourkey )
+{
+	const XsdkSampler sampler = { .mag_filter = XSDK_FILTER_LINEAR, .min_filter = XSDK_FILTER_LINEAR, .mip_filter = XSDK_FILTER_LINEAR,
+		.address_u = XSDK_ADDRESS_WRAP, .address_v = XSDK_ADDRESS_WRAP, .max_anisotropy = 4 };
+	const XsdkSampler relief_sampler = { .mag_filter = XSDK_FILTER_LINEAR, .min_filter = XSDK_FILTER_LINEAR, .mip_filter = XSDK_FILTER_POINT,
+		.address_u = XSDK_ADDRESS_CLAMP, .address_v = XSDK_ADDRESS_CLAMP };
+	char path[256];
+	texture_header_t head, relief_head;
+	XsdkTexture made;
+
+	Change_Ext( name, path, ".XTX" );
+	if( !read_texture( path, &made, &head, NULL ) )
+	{
+		DebugPrintf( "texture not found: %s\n", path );
+		return false;
+	}
+	release_pictures( t );
 	t->texture = made;
 	t->ready = true;
-	texture_memory += made.size_bytes;
 	xsdk_texture_sampler_state( &t->sampler, &sampler );
-	xsdk_gpu_invalidate( made.address, made.size_bytes );
 	*w = head.width;
 	*h = head.height;
 	*colourkey = head.colourkey != 0;
-	DebugPrintf( "texture %s %ux%u, %u KB in all\n", path, head.real_width, head.real_height, (unsigned) (texture_memory / 1024) );
+	Change_Ext( name, path, ".RLF" );
+	if( read_texture( path, &t->relief, &relief_head, t->pieces ) )
+	{
+		t->has_relief = true;
+		xsdk_texture_sampler_state( &t->relief_sampler, &relief_sampler );
+	}
+	DebugPrintf( "texture %s %ux%u%s, %u KB in all\n", name, head.real_width, head.real_height, t->has_relief ? " with relief" : "", (unsigned) (texture_memory / 1024) );
 	return true;
 }
 
@@ -610,8 +686,7 @@ void release_texture( LPTEXTURE texture )
 	picture_t *t = texture;
 	if( !t )
 		return;
-	if( t->ready )
-		throw_away( &t->texture );
+	release_pictures( t );
 	free( t );
 }
 
@@ -625,8 +700,32 @@ typedef struct
 	uint32_t address;	// where that copy is
 	bool dynamic;
 	uint8_t pad[3];
+	struct relief *relief;	// an index buffer's: made when its walls are first drawn
+	uint32_t pad2[3];
 } buffer_t;
 #define HEAD( P ) ((buffer_t *) (P) - 1)
+
+// How the pictures lie on the walls of one object, for each of its texture groups.
+typedef struct relief
+{
+	int groups;
+	struct { volatile uint32_t *memory; const void *texture; uint32_t start, corners; } group[MAX_LEVEL_TEXTURE_GROUPS];
+} relief_t;
+
+static void release_relief( buffer_t *b )
+{
+	int g;
+	if( !b->relief )
+		return;
+	for( g = 0; g < b->relief->groups; g++ )
+		if( b->relief->group[g].memory && dead_count < DEAD )
+		{
+			dead[dead_count].memory = b->relief->group[g].memory;
+			dead[dead_count++].frame = frame_number;
+		}
+	free( b->relief );
+	b->relief = NULL;
+}
 
 static void *make_buffer( uint32_t size, bool dynamic )
 {
@@ -648,7 +747,13 @@ bool FSCreateNormalBuffer( RENDEROBJECT *o, int n ) { return (o->lpNormalBuffer 
 bool FSCreateDynamicNormalBuffer( RENDEROBJECT *o, int n ) { return FSCreateNormalBuffer( o, n ); }
 bool FSCreateIndexBuffer( RENDEROBJECT *o, int n ) { return (o->lpIndexBuffer = make_buffer( n * 3 * sizeof(WORD), false )) != NULL; }
 bool FSCreateDynamicIndexBuffer( RENDEROBJECT *o, int n ) { return (o->lpIndexBuffer = make_buffer( n * 3 * sizeof(WORD), true )) != NULL; }
-bool FSLockIndexBuffer( RENDEROBJECT *o, WORD **p ) { *p = o->lpIndexBuffer; return true; }
+bool FSLockIndexBuffer( RENDEROBJECT *o, WORD **p )
+{
+	*p = o->lpIndexBuffer;
+	if( *p )
+		release_relief( HEAD( *p ) );
+	return true;
+}
 bool FSUnlockIndexBuffer( RENDEROBJECT *o ) { return true; }
 bool FSLockNormalBuffer( RENDEROBJECT *o, NORMAL **p ) { *p = o->lpNormalBuffer; return true; }
 bool FSUnlockNormalBuffer( RENDEROBJECT *o ) { return true; }
@@ -667,7 +772,11 @@ void FSReleaseRenderObject( RENDEROBJECT *o )
 	int i;
 	if( o->lpVertexBuffer ) free( HEAD( o->lpVertexBuffer ) );
 	if( o->lpNormalBuffer ) free( HEAD( o->lpNormalBuffer ) );
-	if( o->lpIndexBuffer ) free( HEAD( o->lpIndexBuffer ) );
+	if( o->lpIndexBuffer )
+	{
+		release_relief( HEAD( o->lpIndexBuffer ) );
+		free( HEAD( o->lpIndexBuffer ) );
+	}
 	o->lpVertexBuffer = o->lpNormalBuffer = o->lpIndexBuffer = NULL;
 	for( i = 0; i < o->numTextureGroups; i++ )
 	{
@@ -679,6 +788,162 @@ void FSReleaseRenderObject( RENDEROBJECT *o )
 
 /////////////////////////////////////////////////////////////////////////////
 // Drawing
+
+static float dot( const float *a, const float *b ) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+
+// How the picture's place changes along each triangle, and which way it faces.
+static void lie_of( lie_t *out, const LVERTEX *a, const LVERTEX *b, const LVERTEX *c )
+{
+	const float e1[3] = { b->x - a->x, b->y - a->y, b->z - a->z }, e2[3] = { c->x - a->x, c->y - a->y, c->z - a->z };
+	const float n[3] = { e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0] };
+	const float nn = dot( n, n ), u1 = b->tu - a->tu, u2 = c->tu - a->tu, v1 = b->tv - a->tv, v2 = c->tv - a->tv;
+	// These two are at right angles to one side each, and 1 along the other.
+	const float p1[3] = { e2[1] * n[2] - e2[2] * n[1], e2[2] * n[0] - e2[0] * n[2], e2[0] * n[1] - e2[1] * n[0] };
+	const float p2[3] = { n[1] * e1[2] - n[2] * e1[1], n[2] * e1[0] - n[0] * e1[2], n[0] * e1[1] - n[1] * e1[0] };
+	int i;
+	memset( out, 0, sizeof(*out) );
+	if( nn < 1.0e-6f )
+		return;
+	for( i = 0; i < 3; i++ )
+	{
+		out->across[i] = (p1[i] * u1 + p2[i] * u2) / nn;
+		out->down[i] = (p1[i] * v1 + p2[i] * v2) / nn;
+		out->out[i] = n[i] / sqrtf( nn );
+	}
+}
+
+// Corners that triangles share take the mean of those that lie much the same, so that nothing tears where they meet.
+static bool make_relief( RENDEROBJECT *o )
+{
+	buffer_t *head = HEAD( o->lpIndexBuffer );
+	const LVERTEX *verts = o->lpVertexBuffer;
+	relief_t *all;
+	int g;
+	if( head->relief )
+		return true;
+	if( o->numTextureGroups > MAX_LEVEL_TEXTURE_GROUPS || !(all = calloc( 1, sizeof(*all) )) )
+		return false;
+	head->relief = all;
+	all->groups = o->numTextureGroups;
+	for( g = 0; g < o->numTextureGroups; g++ )
+	{
+		const TEXTUREGROUP *group = &o->textureGroups[g];
+		const picture_t *t = group->texture;
+		const WORD *index = (const WORD *) o->lpIndexBuffer + group->startIndex;
+		const uint32_t corners = group->numTriangles * 3;
+		uint32_t i, top = 0, *first;
+		int32_t *next;
+		lie_t *faces, *out;
+		if( !t || !t->has_relief || !corners )
+			continue;
+		for( i = 0; i < corners; i++ )
+			if( index[i] > top ) top = index[i];
+		if( (group->startVert + top + 1) * sizeof(LVERTEX) > HEAD( verts )->size )
+			continue;
+		faces = malloc( group->numTriangles * sizeof(lie_t) );
+		out = malloc( corners * sizeof(lie_t) );
+		first = malloc( (top + 1) * sizeof(*first) );
+		next = malloc( corners * sizeof(*next) );
+		if( faces && out && first && next && (all->group[g].memory = xsdk_gpu_alloc( corners * sizeof(lie_t) )) )
+		{
+			const LVERTEX *v = verts + group->startVert;
+			memset( first, 0xFF, (top + 1) * sizeof(*first) );
+			for( i = 0; i < corners; i++ )
+			{
+				next[i] = first[index[i]];
+				first[index[i]] = i;
+				if( i % 3 == 0 )
+					lie_of( &faces[i / 3], &v[index[i]], &v[index[i + 1]], &v[index[i + 2]] );
+			}
+			for( i = 0; i < corners; i++ )
+			{
+				const lie_t *mine = &faces[i / 3];
+				const float aa = dot( mine->across, mine->across ), dd = dot( mine->down, mine->down );
+				float *sum = (float *) &out[i];
+				int32_t other;
+				int n = 0, k;
+				memset( sum, 0, sizeof(lie_t) );
+				for( other = first[index[i]]; other >= 0; other = next[other] )
+				{
+					const lie_t *its = &faces[other / 3];
+					const float a = dot( mine->across, its->across ), d = dot( mine->down, its->down );
+					if( other / 3 != (int32_t) i / 3 && (dot( mine->out, its->out ) < 0.8f || a < 0.8f * sqrtf( aa * dot( its->across, its->across ) ) ||
+						d < 0.8f * sqrtf( dd * dot( its->down, its->down ) )) )
+						continue;
+					for( k = 0; k < 9; k++ )
+						sum[k] += ((const float *) its)[k];
+					n++;
+				}
+				for( k = 0; k < 9; k++ )
+					sum[k] /= n;
+			}
+			memcpy( (void *) all->group[g].memory, out, corners * sizeof(lie_t) );
+			xsdk_gpu_invalidate( xsdk_gpu_address( all->group[g].memory ), corners * sizeof(lie_t) );
+			all->group[g].corners = corners;
+			all->group[g].start = group->startIndex;
+			all->group[g].texture = t;
+		}
+		free( faces );
+		free( out );
+		free( first );
+		free( next );
+	}
+	return true;
+}
+
+static bool draw_relief( RENDEROBJECT *o, int g )
+{
+	const TEXTUREGROUP *group = &o->textureGroups[g];
+	picture_t *t = group->texture;
+	const relief_t *all;
+	const WORD *index = (const WORD *) o->lpIndexBuffer + group->startIndex;
+	const LVERTEX *v = (const LVERTEX *) o->lpVertexBuffer + group->startVert;
+	const uint32_t corners = group->numTriangles * 3;
+	uint32_t at, i, address;
+	wall_t *out;
+
+	if( !make_relief( o ) )
+		return false;
+	all = HEAD( o->lpIndexBuffer )->relief;
+	if( !all->group[g].corners || all->group[g].corners != corners || all->group[g].start != group->startIndex )
+		return false;
+	at = (frame->used + 127) & ~127u;
+	if( at + corners * sizeof(wall_t) > FRAME_BYTES )
+		return false;
+	out = (wall_t *) (frame->memory + at / 4);
+	frame->used = at + corners * sizeof(wall_t);
+	address = xsdk_gpu_address( frame->memory ) + at;
+	for( i = 0; i < corners; i += 3 )
+	{
+		const LVERTEX *c[3] = { &v[index[i]], &v[index[i + 1]], &v[index[i + 2]] };
+		const int x = (int) ((c[0]->tu + c[1]->tu + c[2]->tu) * (8.0f / 3.0f)) & 7, y = (int) ((c[0]->tv + c[1]->tv + c[2]->tv) * (8.0f / 3.0f)) & 7;
+		const uint8_t *p = t->pieces[y * 8 + x];
+		const uint32_t piece = (uint32_t) p[0] * 31 << 24 | (uint32_t) p[1] * 31 << 16 | (uint32_t) p[2] * 31 << 8 | (uint32_t) p[3] * 31;
+		int k;
+		for( k = 0; k < 3; k++, out++ )
+		{
+			out->x = c[k]->x;
+			out->y = c[k]->y;
+			out->z = c[k]->z;
+			out->color = c[k]->color;
+			out->tu = c[k]->tu;
+			out->tv = c[k]->tv;
+			out->piece = piece;
+		}
+	}
+	use_shader( group->colourkey ? RELIEF_CUTOUT : RELIEF, false );
+	xsdk_gpu_set_texture( RELIEF_FRAG_SAMPLER_0_0, &t->texture, &t->sampler );
+	xsdk_gpu_set_texture( RELIEF_FRAG_SAMPLER_0_1, &t->relief, &t->relief_sampler );
+	// A vertex stream holds at most 65535 words.
+	for( i = 0; i < corners; i += 7278 )
+	{
+		const uint32_t n = corners - i > 7278 ? 7278 : corners - i;
+		xsdk_gpu_set_vertices( 0, address + i * sizeof(wall_t), n * sizeof(wall_t) );
+		xsdk_gpu_set_vertices( 1, xsdk_gpu_address( all->group[g].memory ) + i * sizeof(lie_t), n * sizeof(lie_t) );
+		xsdk_gpu_draw( XSDK_PRIMITIVE_TRIANGLE_LIST, n );
+	}
+	return true;
+}
 
 static bool draw( RENDEROBJECT *o, uint32_t primitive, bool flat )
 {
@@ -722,6 +987,9 @@ static bool draw( RENDEROBJECT *o, uint32_t primitive, bool flat )
 		uint32_t count = indices ? group->numTriangles * 3 : group->numVerts - group->startVert, at = 0;
 
 		if( (int) (indices ? group->numTriangles * 3 : group->numVerts - group->startVert) < (int) step || start >= head->size )
+			continue;
+		if( Relief && t && t->has_relief && !flat && indices && !head->dynamic && !HEAD( indices )->dynamic && !state.blend.on &&
+			primitive == XSDK_PRIMITIVE_TRIANGLE_LIST && draw_relief( o, g ) )
 			continue;
 		use_shader( !t || !t->ready ? PLAIN : group->colourkey ? CUTOUT : PICTURE, flat );
 		if( t && t->ready )

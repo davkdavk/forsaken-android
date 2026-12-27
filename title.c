@@ -2871,7 +2871,18 @@ MENU	MENU_SelectScreenMode = {
 #ifdef X360
 int Antialiasing = 1;	// 0 none, 1 two samples, 2 four samples: render_xenos.c reads it at the start of a frame
 
+int Relief = 1;	// painted pipes and holes in the walls get real depth, where a level has height maps
+
 static void SelectAntialiasing( MENUITEM *Item ) { Antialiasing = (Antialiasing + 1) % 3; }
+
+static void SelectRelief( MENUITEM *Item ) { Relief = !Relief; }
+
+static void DrawRelief( MENUITEM *Item )
+{
+	int y = (int) ( ( Item->y >> 1 ) * ModeScaleY );
+	Print4x5Text( Item->StrPnt, (int) ( ( Item->x >> 1 ) * ModeScaleX ), y, InGameMenuColour );
+	Print4x5Text( Relief ? " ON" : " OFF", -1, y, 1 );
+}
 
 static void DrawAntialiasing( MENUITEM *Item )
 {
@@ -2888,6 +2899,7 @@ MENU	MENU_Visuals = {
 	{
 #ifdef X360
 		{ 200, 128 + ( 0*16 ), 0, 0, 0, "ANTIALIASING ", 0, 0, &Antialiasing, NULL, SelectAntialiasing, DrawAntialiasing, NULL, 0 },
+		{ 200, 128 + ( 1*16 ), 0, 0, 0, "3D WALLS ", 0, 0, &Relief, NULL, SelectRelief, DrawRelief, NULL, 0 },
 #else
 		{ 200, 128 + ( 0*16 ), 0, 0, 0, LT_MENU_Visuals1		/*"Select Screen Mode"		*/, 0, 0, NULL,									&MENU_SelectScreenMode,		MenuChange,			MenuItemDrawName,		NULL, 0 },
 #endif
@@ -9370,6 +9382,7 @@ void GetGamePrefs( void )
 		Antialiasing = config_get_int( "Antialiasing", 1 );
 		if( Antialiasing < 0 || Antialiasing > 2 )
 			Antialiasing = 1;
+		Relief = config_get_int( "Relief", 1 ) != 0;
 #else
 		TextScaleSlider.value = config_get_int("TextScale", 0.0F);
 #endif
@@ -9538,6 +9551,7 @@ void SetGamePrefs( void )
 	config_set_int( "TextScale", TextScaleSlider.value );
 #ifdef X360
 	config_set_int( "Antialiasing", Antialiasing );
+	config_set_int( "Relief", Relief );
 #endif
 	config_set_int( "TimeLimit",			MyTimeLimit.value );
 	config_set_int( "HUDColour", HUDColour );
