@@ -7,9 +7,13 @@
 #include "input_intent.h"
 #include "title.h"
 #include "util.h"
+#include "networking.h"
+#include "new3d.h"
+#include "oct2.h"
 #include "wii.h"
 
 #include <gccore.h>
+#include <malloc.h>
 #include <math.h>
 #include <stdio.h>
 #include <wiiuse/wpad.h>
@@ -34,9 +38,12 @@ static pads_t now, before;
 
 // Tests can press buttons through sd:/forsaken/input_test.txt: one letter each half second.
 // u d l r a b m: menus; F forward, L R U D turn, 1 2 fire, . nothing.
+// @ visits every level in turn for the rest of the run, flying and firing.
 static char script[1024];
 static size_t script_at;
 static int script_wait;
+static const int tour_frames = 420;
+static int tour_from;	// @5 starts at level 5
 
 static u8 key_states[SDLK_LAST];
 Uint8 *SDL_GetKeyState( int *count )
@@ -188,6 +195,8 @@ static void read_cube( void )
 	now.menu |= (held & PAD_BUTTON_START) != 0;
 }
 
+static void tour( void );
+
 static void read_script( void )
 {
 	char c;
@@ -199,6 +208,13 @@ static void read_script( void )
 		script_at++;
 	}
 	c = script[script_at];
+	if( c == '@' )
+	{
+		tour_from = atoi( script + script_at + 1 );
+		script_wait = 0;
+		tour();
+		return;
+	}
 	// Taps for the menu, holds for the ship.
 	if( script_wait < 5 )
 	{
@@ -217,6 +233,44 @@ static void read_script( void )
 	if( c == 'D' ) add( &now.ship.pitch, -0.6f );
 	if( c == '1' ) now.ship.fire_primary = 1;
 	if( c == '2' ) now.ship.fire_secondary = 1;
+}
+
+static void tour( void )
+{
+	extern BYTE MyGameStatus;
+	extern int16_t LevelNum, NumLevels;
+	static int t, frames, seen = -1;
+	frames++;
+	if( MyGameStatus != STATUS_SinglePlayer )
+	{
+		t = 0;
+		now.accept |= frames % 60 < 5;
+		return;
+	}
+	if( CurrentMenu )
+		now.back |= frames % 60 < 5;
+	if( seen != LevelNum )
+	{
+		seen = LevelNum;
+		DebugPrintf( "[TOUR] level %d %s, free: MEM1 %u KB, MEM2 %u KB, heap used %u KB\n", LevelNum, ShortLevelNames[LevelNum],
+			SYS_GetArena1Size() / 1024, SYS_GetArena2Size() / 1024, (unsigned) mallinfo().uordblks / 1024 );
+#ifdef LEAKS
+		wii_leaks();
+#endif
+	}
+	if( LevelNum < tour_from )
+	{
+		NewLevelNum = tour_from;
+		return;
+	}
+	t++;
+	now.ship.forward = 1.0f;
+	now.ship.yaw = sinf( t * 0.013f );
+	now.ship.pitch = 0.5f * sinf( t * 0.021f );
+	now.ship.fire_primary = t % 120 < 60;
+	now.ship.fire_secondary = t % 200 < 5;
+	if( t == tour_frames && NewLevelNum == LevelNum && NewLevelNum + 1 < NumLevels )
+		NewLevelNum++;
 }
 
 static void send( int code )
@@ -244,6 +298,9 @@ bool handle_events( void )
 
 	mouse_state.wheel = 0;
 	input_buffer_reset();
+#ifdef LEAKS
+	wii_guards( "frame" );
+#endif
 	WPAD_ScanPads();
 	PAD_ScanPads();
 	before = now;

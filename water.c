@@ -210,7 +210,7 @@ bool WaterLoad( void )
 		return( false );
 	}
 	
-	memset(FirstWaterObject, 0, NumOfWaterObjects * sizeof(FirstWaterObject));	
+	memset(FirstWaterObject, 0, NumOfWaterObjects * sizeof(WATEROBJECT));	
 	
 	WO = FirstWaterObject;
 	WO->Group = 0;

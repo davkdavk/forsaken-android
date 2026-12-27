@@ -69,6 +69,8 @@ NODE *	NodeInGroup[MAXGROUPS];
 	Input		:		char	*	Filename 
 	Output		:		Nothing
 ===================================================================*/
+void NodeRelease( void );
+
 bool Nodeload( char * Filename )
 {
 	char		*	Buffer;
@@ -95,6 +97,7 @@ bool Nodeload( char * Filename )
 		NodeInGroup[i] = NULL;
 	}
 	
+	NodeRelease();
 	NodeNetworkHeader.State = false;
 
 

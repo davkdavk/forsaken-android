@@ -11,3 +11,8 @@ typedef uint32_t u_int32_t;
 #define GLOB_ABORTED GLOB_ABEND
 #endif
 char *strcasestr( const char *text, const char *find );
+#ifdef WII_GAME
+// The game reads some memory that it never set. Big blocks are zero on other systems, not here.
+#include <stdlib.h>
+#define malloc( SIZE ) calloc( 1, SIZE )
+#endif
