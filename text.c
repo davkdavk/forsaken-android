@@ -26,6 +26,7 @@
 #include "util.h"
 #include "render.h"
 #include "timer.h"
+#include "lendian.h"
 
 #define MSG_VERSION_NUMBER 1
 
@@ -1187,8 +1188,8 @@ bool ReadMsgFile( char *Filename )
 	OrgBuffer = Buffer;
 
 	u_int32Pnt = (u_int32_t*) Buffer;
-	MagicNumber = *u_int32Pnt++;
-	VersionNumber = *u_int32Pnt++;
+	MagicNumber = LE( *u_int32Pnt++ );
+	VersionNumber = LE( *u_int32Pnt++ );
 
 	if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != MSG_VERSION_NUMBER  ) )
 	{
@@ -1198,11 +1199,16 @@ bool ReadMsgFile( char *Filename )
 	}
 
 	int16Pnt = (int16_t*) u_int32Pnt;
-	if( *int16Pnt++ != NumOfTextMessages )
+	i = LE( *int16Pnt++ );
+	if( i != NumOfTextMessages )
+		DebugPrintf( "ReadMsgFile : %d messages for %d lines of text\n", i, NumOfTextMessages );
+	// An empty line at the end of the text does not matter.
+	if( i > NumOfTextMessages )
 	{
 		Msg( "ReadMsgFile : .Msg not compatible with .Txt\n" );
 		return( false );
 	}
+	NumOfTextMessages = i;
 #ifdef DEBUG_TEXT_MESSAGES
 	TextMsgInfo = (TEXTMSGINFO*) malloc( ( NumOfTextMessages + 1024 ) * sizeof(TEXTMSGINFO) );
 #else
@@ -1218,7 +1224,7 @@ bool ReadMsgFile( char *Filename )
 	for( i = 0 ; i < NumOfTextMessages ; i++ )
 	{
 		Tmi->Activated = false;
-		Tmi->Type = *int16Pnt++;
+		Tmi->Type = LE( *int16Pnt++ );
 		Tmi->ActivatedOrder = -1;
 		Tmi++;
 	}
