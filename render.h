@@ -113,7 +113,7 @@ bool FSClearDepth(XYRECT * rect);
 #define MAX_TEXTURE_GROUPS 600
 
 #define INCREASE_TEXTURE_GROUPS( group ) \
-	assert( group->numTextureGroups < MAX_TEXTURE_GROUPS ); \
+	assert( group->numTextureGroups < (int) ( sizeof( group->textureGroups ) / sizeof( TEXTUREGROUP ) ) ); \
 	group->numTextureGroups++;
 
 typedef void * LPTEXTURE;

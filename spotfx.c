@@ -30,6 +30,7 @@
 
 #include "sfx.h"
 #include "util.h"
+#include "lendian.h"
 
 /*===================================================================
 	External Variables
@@ -116,8 +117,8 @@ bool LoadSpotFX( void )
 
 	if( fp != NULL )
 	{
-		fread( &MagicNumber, sizeof( u_int32_t ), 1, fp );
-		fread( &VersionNumber, sizeof( u_int32_t ), 1, fp );
+		fread_le( &MagicNumber, sizeof( u_int32_t ), 1, fp );
+		fread_le( &VersionNumber, sizeof( u_int32_t ), 1, fp );
 
 		if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != FX_VERSION_NUMBER  ) )
 		{
@@ -126,7 +127,7 @@ bool LoadSpotFX( void )
 			return( false );
 		}
 
-		fread( &NumSpotFX, sizeof( int32_t ), 1, fp );
+		fread_le( &NumSpotFX, sizeof( int32_t ), 1, fp );
 
 		if( NumSpotFX > MAXSPOTFX )
 		{
@@ -137,36 +138,36 @@ bool LoadSpotFX( void )
 
 		for( Count = 0; Count < NumSpotFX; Count++ )
 		{
-			fread( &Type, sizeof( u_int16_t ), 1, fp );
-			fread( &Group, sizeof( u_int16_t ), 1, fp );
-			fread( &Colour, sizeof( u_int32_t ), 1, fp );
-			fread( &Pos.x, sizeof( float ), 1, fp );
-			fread( &Pos.y, sizeof( float ), 1, fp );
-			fread( &Pos.z, sizeof( float ), 1, fp );
-			fread( &Dir.x, sizeof( float ), 1, fp );
-			fread( &Dir.y, sizeof( float ), 1, fp );
-			fread( &Dir.z, sizeof( float ), 1, fp );
-			fread( &Up.x, sizeof( float ), 1, fp );
-			fread( &Up.y, sizeof( float ), 1, fp );
-			fread( &Up.z, sizeof( float ), 1, fp );
-			fread( &ActiveDelay, sizeof( float ), 1, fp );
-			fread( &InactiveDelay, sizeof( float ), 1, fp );
-			fread( &GenType, sizeof( u_int16_t ), 1, fp );
-			fread( &GenDelay, sizeof( float ), 1, fp );
-			fread( &Primary, sizeof( int16_t ), 1, fp );
-			fread( &Secondary, sizeof( int16_t ), 1, fp );
+			fread_le( &Type, sizeof( u_int16_t ), 1, fp );
+			fread_le( &Group, sizeof( u_int16_t ), 1, fp );
+			fread_le( &Colour, sizeof( u_int32_t ), 1, fp );
+			fread_le( &Pos.x, sizeof( float ), 1, fp );
+			fread_le( &Pos.y, sizeof( float ), 1, fp );
+			fread_le( &Pos.z, sizeof( float ), 1, fp );
+			fread_le( &Dir.x, sizeof( float ), 1, fp );
+			fread_le( &Dir.y, sizeof( float ), 1, fp );
+			fread_le( &Dir.z, sizeof( float ), 1, fp );
+			fread_le( &Up.x, sizeof( float ), 1, fp );
+			fread_le( &Up.y, sizeof( float ), 1, fp );
+			fread_le( &Up.z, sizeof( float ), 1, fp );
+			fread_le( &ActiveDelay, sizeof( float ), 1, fp );
+			fread_le( &InactiveDelay, sizeof( float ), 1, fp );
+			fread_le( &GenType, sizeof( u_int16_t ), 1, fp );
+			fread_le( &GenDelay, sizeof( float ), 1, fp );
+			fread_le( &Primary, sizeof( int16_t ), 1, fp );
+			fread_le( &Secondary, sizeof( int16_t ), 1, fp );
 
 			i = 0;
 			do
 			{
-				fread( &SFXFilename[ i ], sizeof( int8_t ), 1, fp );
+				fread_le( &SFXFilename[ i ], sizeof( int8_t ), 1, fp );
 				i++;
 			}
 			while( SFXFilename[ ( i - 1 ) ] != 0 );
 
-			fread( &Volume, sizeof( float ), 1, fp );
-			fread( &Speed, sizeof( float ), 1, fp );
-			fread( &SFXType, sizeof( int16_t ), 1, fp );
+			fread_le( &Volume, sizeof( float ), 1, fp );
+			fread_le( &Speed, sizeof( float ), 1, fp );
+			fread_le( &SFXType, sizeof( int16_t ), 1, fp );
 
 			if( Type == SPOTFX_SoundFX )
 			{

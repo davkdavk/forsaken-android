@@ -12,6 +12,7 @@
 #include "file.h"
 
 #include "util.h"
+#include "lendian.h"
 
 
 #define BSP_VERSION_NUMBER	(1)
@@ -91,13 +92,14 @@ bool Bsp_Identical( BSP_HEADER *b1, BSP_HEADER *b2 )
 static bool BSP_Loadtree( BSP_TREE *t, char **Buffer )
 {
 	BSP_RAWNODE * Raw;
+	BSP_RAWNODE Node;
 	BSP_NODE * New;
 	int16_t		*	int16_tpnt;
 	int16_t		e;
 
 	// get the number of nodes and move to next pointer
 	int16_tpnt = ( int16_t * ) *Buffer;
-	t->NumNodes = *int16_tpnt++;
+	t->NumNodes = LE( *int16_tpnt++ );
 	*Buffer = (char * ) int16_tpnt;
 	
 	// initialize the root node and set aside enough space
@@ -116,17 +118,18 @@ static bool BSP_Loadtree( BSP_TREE *t, char **Buffer )
 	// pack on node heirachy
 	for( e = 0 ; e < t->NumNodes ; e++ )
 	{
-		New->Normal = Raw->Normal;
-		New->Offset = Raw->Offset;
-		New->Colour = Raw->Colour;
-		if( !Raw->Front ) New->Front = NULL;
+		LE32_COPY( &Node, Raw, sizeof( Node ) );
+		New->Normal = Node.Normal;
+		New->Offset = Node.Offset;
+		New->Colour = Node.Colour;
+		if( !Node.Front ) New->Front = NULL;
 		else{
-			New->Front = t->Root + Raw->Front;
+			New->Front = t->Root + Node.Front;
 			New->Front->Parent = New;
 		}
-		if( !Raw->Back ) New->Back = NULL;
+		if( !Node.Back ) New->Back = NULL;
 		else{
-			New->Back  = t->Root + Raw->Back;
+			New->Back  = t->Root + Node.Back;
 			New->Back->Parent = New;
 		}
 		New++;
@@ -146,12 +149,12 @@ static bool BSP_LoadPortal( BSP_PORTAL *p, char **Buffer )
 	float	*	floatpnt;
 
 	int16_tpnt = (int16_t *) *Buffer;
-	p->group = *int16_tpnt++;
+	p->group = LE( *int16_tpnt++ );
 	floatpnt = (float *) int16_tpnt;
-	p->normal.x = *floatpnt++;
-	p->normal.y = *floatpnt++;
-	p->normal.z = *floatpnt++;
-	p->offset = *floatpnt++;
+	p->normal.x = LE( *floatpnt++ );
+	p->normal.y = LE( *floatpnt++ );
+	p->normal.z = LE( *floatpnt++ );
+	p->offset = LE( *floatpnt++ );
 	*Buffer = (char *) floatpnt;
 
 	return BSP_Loadtree( &p->bsp, Buffer );
@@ -164,7 +167,7 @@ static bool BSP_LoadPortalGroup( BSP_PORTAL_GROUP *pg, char **Buffer )
 	int				i;
 
 	int16_tpnt = (int16_t *) *Buffer;
-	pg->portals = *int16_tpnt++;
+	pg->portals = LE( *int16_tpnt++ );
 	*Buffer = (char *) int16_tpnt;
 
 	pg->portal = (BSP_PORTAL *) calloc( pg->portals, sizeof( BSP_PORTAL ) );
@@ -214,8 +217,8 @@ static bool BSP_LoadPortals( char *fname )
 	if( Read_Size != File_Size ) return false;
 
 	Uint32Pnt = (u_int32_t *) Buffer;
-	MagicNumber = *Uint32Pnt++;
-	VersionNumber = *Uint32Pnt++;
+	MagicNumber = LE( *Uint32Pnt++ );
+	VersionNumber = LE( *Uint32Pnt++ );
 	Buffer = (char *) Uint32Pnt;
 
 	if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != BSP_PORTAL_VERSION_NUMBER  ) )
@@ -224,7 +227,7 @@ static bool BSP_LoadPortals( char *fname )
 		return( false );
 	}
 	int16_tpnt = ( int16_t * ) Buffer;
-	Bsp_Portal_Header.groups = *int16_tpnt++;
+	Bsp_Portal_Header.groups = LE( *int16_tpnt++ );
 	Buffer = (char * ) int16_tpnt;
 
 	for ( i = 0; i < Bsp_Portal_Header.groups; i++ )
@@ -280,8 +283,8 @@ bool Bspload( char * Filename, BSP_HEADER *Bsp_Header )
 	if( Read_Size != File_Size ) return false;
 
 	Uint32Pnt = (u_int32_t *) Buffer;
-	MagicNumber = *Uint32Pnt++;
-	VersionNumber = *Uint32Pnt++;
+	MagicNumber = LE( *Uint32Pnt++ );
+	VersionNumber = LE( *Uint32Pnt++ );
 	Buffer = (char *) Uint32Pnt;
 
 	if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != BSP_VERSION_NUMBER  ) )
@@ -290,7 +293,7 @@ bool Bspload( char * Filename, BSP_HEADER *Bsp_Header )
 		return( false );
 	}
 	int16_tpnt = ( int16_t * ) Buffer;
-	Bsp_Header->NumGroups = *int16_tpnt++;
+	Bsp_Header->NumGroups = LE( *int16_tpnt++ );
 	Buffer = (char * ) int16_tpnt;
 
 	for( i = 0 ; i < Bsp_Header->NumGroups ; i++ )

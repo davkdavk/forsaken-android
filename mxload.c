@@ -50,6 +50,7 @@ mxtype : u_int16_t // always 0 for mx format
 #include "spotfx.h"
 #include "util.h"
 #include "oct2.h"
+#include "lendian.h"
 
 /*===================================================================
 		Defines
@@ -194,7 +195,7 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
 
 	/*	get the number of groups	*/
 	Uint16Pnt = (u_int16_t *) Buffer;
-	Mxloadheader->num_groups = *Uint16Pnt++;
+	Mxloadheader->num_groups = LE( *Uint16Pnt++ );
 	Buffer = (char *) Uint16Pnt;
 
 	if ( Mxloadheader->num_groups > MAXGROUPS )
@@ -208,7 +209,7 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
 
 		/*	get the number of execbufs in this group	*/
 		Uint16Pnt = (u_int16_t *) Buffer;
-		Mxloadheader->Group[group].num_execbufs = *Uint16Pnt++;
+		Mxloadheader->Group[group].num_execbufs = LE( *Uint16Pnt++ );
 		Buffer = (char *) Uint16Pnt;
 
 		if ( Mxloadheader->Group[group].num_execbufs > MAXEXECBUFSPERGROUP )
@@ -222,14 +223,14 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
 			num_texture_groups = 0;
 			Uint16Pnt = (u_int16_t *) Buffer;
 
-			ExecSize = 	*Uint16Pnt++;
+			ExecSize = 	LE( *Uint16Pnt++ );
 			ExecSize += 1024;
 
 			/*	get the type of execution buffer	*/
-			exec_type = *Uint16Pnt++;
+			exec_type = LE( *Uint16Pnt++ );
 
 			/*	get the number of verts in execution buffer	*/
-			num_vertices =	*Uint16Pnt++;
+			num_vertices =	LE( *Uint16Pnt++ );
 			Buffer = (char *) Uint16Pnt;
 
 			/*	record how what type of exec buffer	*/
@@ -261,7 +262,9 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
 			/*	copy the vertex data into the execute buffer	*/
 			for ( i=0 ; i<num_vertices; i++)
 			{
-				LPOLDLVERTEX old = lpLVERTEX2;
+				__typeof__( *lpLVERTEX2 ) Old;	// in order and aligned
+				LPOLDLVERTEX old = &Old;
+				LE32_COPY( &Old, lpLVERTEX2, sizeof( Old ) );
 
 				lpLVERTEX[i].x = old->x;
 				lpLVERTEX[i].y = old->y;
@@ -330,7 +333,7 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
 			Buffer = (char *) lpLVERTEX2;
 
 			Uint16Pnt = (u_int16_t *) Buffer;
-			num_texture_groups = *Uint16Pnt++;
+			num_texture_groups = LE( *Uint16Pnt++ );
 			DebugPrintf("texture groups: %d\n", num_texture_groups);
 			Buffer = (char *) Uint16Pnt;
 			Mxloadheader->Group[group].num_texture_groups[execbuf] = num_texture_groups;
@@ -347,7 +350,7 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
 
 				temp += 4;
 
-				numTriangles = *temp++;
+				numTriangles = LE( *temp++ );
 
 				tempBuffer = (char*) temp;
 				MFacePnt = (MFACE *) tempBuffer;
@@ -389,11 +392,11 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
 			for ( i=0 ; i<num_texture_groups; i++)
 			{
 				Uint16Pnt = (u_int16_t *) Buffer;
-				texture_type = *Uint16Pnt++;
-				group_vertex_start = *Uint16Pnt++;
-				group_vertex_num = *Uint16Pnt++;
-				tpage = *Uint16Pnt++;
-				num_triangles = *Uint16Pnt++;
+				texture_type = LE( *Uint16Pnt++ );
+				group_vertex_start = LE( *Uint16Pnt++ );
+				group_vertex_num = LE( *Uint16Pnt++ );
+				tpage = LE( *Uint16Pnt++ );
+				num_triangles = LE( *Uint16Pnt++ );
 				DebugPrintf("trinagles %d\n", num_triangles);
 				Buffer = (char *) Uint16Pnt;
 
@@ -420,9 +423,9 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
 				/*	copy the faces data into the execute buffer	*/
 				for( e=0; e<num_triangles; e++)
 				{
-					FacePnt.v1 = MFacePnt->v1;
-					FacePnt.v2 = MFacePnt->v2;
-					FacePnt.v3 = MFacePnt->v3;
+					FacePnt.v1 = LE( MFacePnt->v1 );
+					FacePnt.v2 = LE( MFacePnt->v2 );
+					FacePnt.v3 = LE( MFacePnt->v3 );
 
 					lpIndices[ibIndex] = FacePnt.v1;
 					ibIndex++;
@@ -431,11 +434,11 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
 					lpIndices[ibIndex] = FacePnt.v3;
 					ibIndex++;
 
-          lpNormals->nx = MFacePnt->nx;
-          lpNormals->ny = MFacePnt->ny;
-          lpNormals->nz = MFacePnt->nz;
+          lpNormals->nx = LE( MFacePnt->nx );
+          lpNormals->ny = LE( MFacePnt->ny );
+          lpNormals->nz = LE( MFacePnt->nz );
 
-					if ( MFacePnt->pad & 1 )
+					if ( LE( MFacePnt->pad ) & 1 )
 					{
 						// colourkey triangle found
 						colourkey++;
@@ -546,21 +549,21 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
 	// Background Animation Stuff......
 	Uint16Pnt = (u_int16_t *) Buffer;
 	Uint16Pnt++;		// skip old mxv flag..
-	num_animations = *Uint16Pnt++;
+	num_animations = LE( *Uint16Pnt++ );
 	Mxloadheader->AnimData.num_animations = num_animations;
 
 	if( num_animations )
 	{
 		for( i = 0 ; i < num_animations ; i++ )
 		{
-			frames = *Uint16Pnt++;
-			maxloops = *Uint16Pnt++;
-			animsize = *Uint16Pnt++;
+			frames = LE( *Uint16Pnt++ );
+			maxloops = LE( *Uint16Pnt++ );
+			animsize = LE( *Uint16Pnt++ );
 			Mxloadheader->AnimData.AnimSeq[i] = (u_int16_t *) malloc( animsize * sizeof( u_int16_t ) );
 			Uint16Pnt2 = Mxloadheader->AnimData.AnimSeq[i];
 			for( e = 0 ; e < animsize ; e++ )
 			{
-				*Uint16Pnt2++ = *Uint16Pnt++;
+				*Uint16Pnt2++ = LE( *Uint16Pnt++ );
 			}
 		}
 		Buffer = ( char * ) Uint16Pnt;
@@ -571,7 +574,7 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
 			{
 				// Animating background polys......
 				Uint16Pnt = (u_int16_t *) Buffer;
-				Mxloadheader->Group[group].num_animating_polys[execbuf] = *Uint16Pnt++;
+				Mxloadheader->Group[group].num_animating_polys[execbuf] = LE( *Uint16Pnt++ );
 				Buffer = ( char * ) Uint16Pnt;
 				if( Mxloadheader->Group[group].num_animating_polys[execbuf] != 0 )
 				{
@@ -596,14 +599,14 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
 						Uint8Pnt = (u_int8_t *) Buffer;
 						for( e = 0 ; e < 32 ; e ++ )
 						{
-							PolyAnim->Tag[e] = *Uint8Pnt++;
+							PolyAnim->Tag[e] = LE( *Uint8Pnt++ );
 						}
 						Buffer = ( char * ) Uint8Pnt;
 
 						Uint16Pnt = (u_int16_t *) Buffer;
-						animation = *Uint16Pnt++;
-						frames = *Uint16Pnt++;
-						vertices = *Uint16Pnt++;
+						animation = LE( *Uint16Pnt++ );
+						frames = LE( *Uint16Pnt++ );
+						vertices = LE( *Uint16Pnt++ );
 
 
 						PolyAnim->State = TEXTUREANIM_Go;
@@ -641,15 +644,15 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
 						Uint16Pnt = (u_int16_t *) Buffer;
 						for( e = 0 ; e < vertices  ; e++ )
 						{
-							*intPnt++ = *Uint16Pnt++;
+							*intPnt++ = LE( *Uint16Pnt++ );
 						}
 						Buffer = ( char * ) Uint16Pnt;
 
 						FloatPnt = (float*) Buffer;
 						for( o = 0 ; o < vertices*frames ; o++ )
 						{
-							TanimUV->u = *FloatPnt++;
-							TanimUV->v = *FloatPnt++;
+							TanimUV->u = LE( *FloatPnt++ );
+							TanimUV->v = LE( *FloatPnt++ );
 							TanimUV++;
 						}
 						Buffer = ( char * ) FloatPnt;
@@ -683,9 +686,9 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
 ===================================================================*/
 	Uint16Pnt = (u_int16_t *) Buffer;
 
-	if( *Uint16Pnt++ )
+	if( LE( *Uint16Pnt++ ) )
 	{
-		NumFirePoints = *Uint16Pnt++;
+		NumFirePoints = LE( *Uint16Pnt++ );
 
 		if( NumFirePoints )
 		{
@@ -702,17 +705,17 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
 
 			for( i = 0; i < NumFirePoints; i++ )
 			{
-				FirePointPtr->ID = *Uint16Pnt++;				// ID ( u_int16_t )
+				FirePointPtr->ID = LE( *Uint16Pnt++ );				// ID ( u_int16_t )
 				FloatPnt = (float *) Uint16Pnt;
-				FirePointPtr->Pos.x = *FloatPnt++;				// Pos ( 3 floats )
-				FirePointPtr->Pos.y = *FloatPnt++;
-				FirePointPtr->Pos.z = *FloatPnt++;
-				FirePointPtr->Dir.x = *FloatPnt++;				// Dir ( 3 floats )
-				FirePointPtr->Dir.y = *FloatPnt++;
-				FirePointPtr->Dir.z = *FloatPnt++;
-				FirePointPtr->Up.x = *FloatPnt++;				// Up ( 3 floats )
-				FirePointPtr->Up.y = *FloatPnt++;
-				FirePointPtr->Up.z = *FloatPnt++;
+				FirePointPtr->Pos.x = LE( *FloatPnt++ );				// Pos ( 3 floats )
+				FirePointPtr->Pos.y = LE( *FloatPnt++ );
+				FirePointPtr->Pos.z = LE( *FloatPnt++ );
+				FirePointPtr->Dir.x = LE( *FloatPnt++ );				// Dir ( 3 floats )
+				FirePointPtr->Dir.y = LE( *FloatPnt++ );
+				FirePointPtr->Dir.z = LE( *FloatPnt++ );
+				FirePointPtr->Up.x = LE( *FloatPnt++ );				// Up ( 3 floats )
+				FirePointPtr->Up.y = LE( *FloatPnt++ );
+				FirePointPtr->Up.z = LE( *FloatPnt++ );
 				Uint16Pnt = (u_int16_t *) FloatPnt;
 				FirePointPtr++;
 			}
@@ -723,7 +726,7 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
 			Mxloadheader->NumFirePoints = 0;
 		}
 
-		NumSpotFX = *Uint16Pnt++;
+		NumSpotFX = LE( *Uint16Pnt++ );
 
 		if( NumSpotFX )
 		{
@@ -740,29 +743,29 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
 
 			for( i = 0; i < NumSpotFX; i++ )
 			{
-				SpotFXPtr->Type = *Uint16Pnt++;				// Type ( u_int16_t )
+				SpotFXPtr->Type = LE( *Uint16Pnt++ );				// Type ( u_int16_t )
 				FloatPnt = (float *) Uint16Pnt;
-				SpotFXPtr->Pos.x = *FloatPnt++;				// Pos ( 3 floats )
-				SpotFXPtr->Pos.y = *FloatPnt++;
-				SpotFXPtr->Pos.z = *FloatPnt++;
-				SpotFXPtr->DirVector.x = *FloatPnt++;		// Dir ( 3 floats )
-				SpotFXPtr->DirVector.y = *FloatPnt++;
-				SpotFXPtr->DirVector.z = *FloatPnt++;
-				SpotFXPtr->UpVector.x = *FloatPnt++;		// Up ( 3 floats )
-				SpotFXPtr->UpVector.y = *FloatPnt++;
-				SpotFXPtr->UpVector.z = *FloatPnt++;
-				SpotFXPtr->StartDelay = ( *FloatPnt++ * ANIM_SECOND );	// Start Delay
-				SpotFXPtr->ActiveDelay = ( *FloatPnt++ * ANIM_SECOND );	// Active Delay
-				SpotFXPtr->InactiveDelay = ( *FloatPnt++ * ANIM_SECOND );	// Inactive Delay
+				SpotFXPtr->Pos.x = LE( *FloatPnt++ );				// Pos ( 3 floats )
+				SpotFXPtr->Pos.y = LE( *FloatPnt++ );
+				SpotFXPtr->Pos.z = LE( *FloatPnt++ );
+				SpotFXPtr->DirVector.x = LE( *FloatPnt++ );		// Dir ( 3 floats )
+				SpotFXPtr->DirVector.y = LE( *FloatPnt++ );
+				SpotFXPtr->DirVector.z = LE( *FloatPnt++ );
+				SpotFXPtr->UpVector.x = LE( *FloatPnt++ );		// Up ( 3 floats )
+				SpotFXPtr->UpVector.y = LE( *FloatPnt++ );
+				SpotFXPtr->UpVector.z = LE( *FloatPnt++ );
+				SpotFXPtr->StartDelay = ( LE( *FloatPnt++ ) * ANIM_SECOND );	// Start Delay
+				SpotFXPtr->ActiveDelay = ( LE( *FloatPnt++ ) * ANIM_SECOND );	// Active Delay
+				SpotFXPtr->InactiveDelay = ( LE( *FloatPnt++ ) * ANIM_SECOND );	// Inactive Delay
 				Int16Pnt = (int16_t *) FloatPnt;
-				SpotFXPtr->Primary = (int8_t) *Int16Pnt++;	// Primary ( int16_t )
-				SpotFXPtr->Secondary = (int8_t) *Int16Pnt++;	// Secondary ( int16_t )
+				SpotFXPtr->Primary = (int8_t) LE( *Int16Pnt++ );	// Primary ( int16_t )
+				SpotFXPtr->Secondary = (int8_t) LE( *Int16Pnt++ );	// Secondary ( int16_t )
 				Uint32Pnt = (u_int32_t *) Int16Pnt;
-				Colour = *Uint32Pnt++;
+				Colour = LE( *Uint32Pnt++ );
 
 #if	MX_VERSION_NUMBER == 2
 //				Int16Pnt = (int16_t *) Uint32Pnt;
-//				SpotFXPtr->SoundFX = *Int16Pnt++;
+//				SpotFXPtr->SoundFX = LE( *Int16Pnt++ );
 //				Uint16Pnt = (u_int16_t *) Int16Pnt;
 
 				Int8Pnt = (int8_t *) Uint32Pnt;
@@ -770,7 +773,7 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
 				c = 0;
 				do
 				{
-					SFXFilename[ c ] = *Int8Pnt++;
+					SFXFilename[ c ] = LE( *Int8Pnt++ );
 					c++;
 				}
 				while( SFXFilename[ ( c - 1 ) ] != 0 );
@@ -793,8 +796,8 @@ bool Mxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool Sto
 				}
 
 				FloatPnt = (float *) Int8Pnt;
-				SpotFXPtr->SoundFXVolume = *FloatPnt++;
-				SpotFXPtr->SoundFXSpeed = *FloatPnt++;
+				SpotFXPtr->SoundFXVolume = LE( *FloatPnt++ );
+				SpotFXPtr->SoundFXSpeed = LE( *FloatPnt++ );
 				Uint16Pnt = (u_int16_t *) FloatPnt;
 #else
 				Uint16Pnt = (u_int16_t *) Uint32Pnt;
@@ -1155,8 +1158,8 @@ bool PreMxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool 
 	Mxloadheader->OrgAddr = Buffer;
 
 	Uint32Pnt = (u_int32_t *) Buffer;
-	MagicNumber = *Uint32Pnt++;
-	VersionNumber = *Uint32Pnt++;
+	MagicNumber = LE( *Uint32Pnt++ );
+	VersionNumber = LE( *Uint32Pnt++ );
 	Buffer = (char *) Uint32Pnt;
 
 	if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != MX_VERSION_NUMBER  ) )
@@ -1167,7 +1170,7 @@ bool PreMxload( char * Filename, MXLOADHEADER * Mxloadheader , bool Panel, bool 
 
 	Uint16Pnt = (u_int16_t *) Buffer;
 
-	Mxloadheader->num_texture_files = *Uint16Pnt++;
+	Mxloadheader->num_texture_files = LE( *Uint16Pnt++ );
 	Buffer = (char *) Uint16Pnt;
 
 	if ( Mxloadheader->num_texture_files > MAXTPAGESPERMXLOAD )

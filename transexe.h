@@ -9,7 +9,7 @@
 typedef struct _TRANSEXE{
 	int	UseIdentity;
 	RENDERMATRIX  Matrix;
-	RENDEROBJECT renderObject;
+	LEVELRENDEROBJECT renderObject; // of the level or of a model: up to 8 texture groups
 	int16_t		NumVerts;
 	u_int16_t		Model;
 	u_int16_t		group;

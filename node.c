@@ -36,6 +36,7 @@
 #include "lines.h"
 
 #include "collision.h"
+#include "lendian.h"
 
 /*===================================================================
 		Defines
@@ -122,8 +123,8 @@ bool Nodeload( char * Filename )
 	}
 
 	u_int32Pnt = (u_int32_t *) Buffer;
-	MagicNumber = *u_int32Pnt++;
-	VersionNumber = *u_int32Pnt++;
+	MagicNumber = LE( *u_int32Pnt++ );
+	VersionNumber = LE( *u_int32Pnt++ );
 	Buffer = (char *) u_int32Pnt;
 
 	if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != NOD_VERSION_NUMBER  ) )
@@ -133,7 +134,7 @@ bool Nodeload( char * Filename )
 	}
 
 	int32Pnt = (int32_t*) Buffer;
-	NodeNetworkHeader.NumOfNodes = *int32Pnt++;
+	NodeNetworkHeader.NumOfNodes = LE( *int32Pnt++ );
 
 	if( NodeNetworkHeader.NumOfNodes >= MAXNODES )
 	{
@@ -164,18 +165,18 @@ bool Nodeload( char * Filename )
 	for( e = 0 ; e < NodeNetworkHeader.NumOfNodes ; e++ )
 	{
 		int16Pnt = (int16_t*) Buffer;
-		NodePnt->Group = *int16Pnt++;
+		NodePnt->Group = LE( *int16Pnt++ );
 		FloatPnt = (float*) int16Pnt;
 		
 		NodePnt->NodeNum = e;
 		
-		NodePnt->Pos.x = *FloatPnt++;
-		NodePnt->Pos.y = *FloatPnt++;
-		NodePnt->Pos.z = *FloatPnt++;
-		NodePnt->Radius = *FloatPnt++;
+		NodePnt->Pos.x = LE( *FloatPnt++ );
+		NodePnt->Pos.y = LE( *FloatPnt++ );
+		NodePnt->Pos.z = LE( *FloatPnt++ );
+		NodePnt->Radius = LE( *FloatPnt++ );
 		
 		u_int32Pnt = (u_int32_t*) FloatPnt;
-		NodePnt->NetMask = *u_int32Pnt++;				// which networks this node is in...
+		NodePnt->NetMask = LE( *u_int32Pnt++ );				// which networks this node is in...
 
 //		if( !(NodePnt->NetMask&1) )
 //		{
@@ -183,8 +184,8 @@ bool Nodeload( char * Filename )
 //		}
 		
 		int16Pnt = (int16_t*) u_int32Pnt;
-		NodePnt->Flags = (u_int16_t) *int16Pnt++;
-		NodePnt->NumOfLinks = *int16Pnt++;
+		NodePnt->Flags = (u_int16_t) LE( *int16Pnt++ );
+		NodePnt->NumOfLinks = LE( *int16Pnt++ );
 		
 		if( NodePnt->NumOfLinks > MAXLINKSPERNODE )
 		{
@@ -199,7 +200,7 @@ bool Nodeload( char * Filename )
 		for( o = 0 ; o < NodePnt->NumOfLinks ; o++ )
 		{
 			
-			NodePnt->NodeLink[o] = NodeNetworkHeader.FirstNode + *int32Pnt++;
+			NodePnt->NodeLink[o] = NodeNetworkHeader.FirstNode + LE( *int32Pnt++ );
 		}
 
 		NodePnt->SolidPos = NodePnt->Pos;
@@ -262,7 +263,7 @@ bool Nodeload( char * Filename )
 #ifdef LOAD_PRECALC_NODE_DISTANCE_TABLE
 #ifndef CHECK_NODE_DISTANCES
 	// copy pre-calculated node distances over
-	memmove( NodeArray, Buffer, NodeNetworkHeader.NumOfNodes * NodeNetworkHeader.NumOfNodes * sizeof( float ) );
+	LE32_COPY( NodeArray, Buffer, NodeNetworkHeader.NumOfNodes * NodeNetworkHeader.NumOfNodes * sizeof( float ) );
 #else
 	{
 		float * NodeArray2 = NULL;
@@ -275,7 +276,7 @@ bool Nodeload( char * Filename )
 			return false;
 		}
 		// copy pre-calculated node distances over
-		memmove( NodeArray2, Buffer, NodeNetworkHeader.NumOfNodes * NodeNetworkHeader.NumOfNodes * sizeof( float ) );
+		LE32_COPY( NodeArray2, Buffer, NodeNetworkHeader.NumOfNodes * NodeNetworkHeader.NumOfNodes * sizeof( float ) );
 
 		NodeNetworkHeader.State = true;
 		SetNetworkDistance();

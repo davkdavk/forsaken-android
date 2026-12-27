@@ -19,6 +19,7 @@
 #include "primary.h"
 #include "restart.h"
 #include "spotfx.h"
+#include "lendian.h"
 
 /*===================================================================
 	Defines
@@ -259,8 +260,8 @@ bool LoadStartPoints( void )
 
 	if( fp != NULL )
 	{
-		fread( &MagicNumber, sizeof( u_int32_t ), 1, fp );
-		fread( &VersionNumber, sizeof( u_int32_t ), 1, fp );
+		fread_le( &MagicNumber, sizeof( u_int32_t ), 1, fp );
+		fread_le( &VersionNumber, sizeof( u_int32_t ), 1, fp );
 
 		if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != RESTART_VERSION_NUMBER  ) )
 		{
@@ -275,21 +276,21 @@ bool LoadStartPoints( void )
 		}
 
 		
-		fread( &num_start_positions, sizeof( int16_t ), 1, fp );
+		fread_le( &num_start_positions, sizeof( int16_t ), 1, fp );
 
 		for( Count = 0; Count < num_start_positions; Count++ )
 		{
-			fread( &StartPositions[ Count ].Pos.x, sizeof( float ), 1, fp );
-			fread( &StartPositions[ Count ].Pos.y, sizeof( float ), 1, fp );
-			fread( &StartPositions[ Count ].Pos.z, sizeof( float ), 1, fp );
-			fread( &StartPositions[ Count ].Dir.x, sizeof( float ), 1, fp );
-			fread( &StartPositions[ Count ].Dir.y, sizeof( float ), 1, fp );
-			fread( &StartPositions[ Count ].Dir.z, sizeof( float ), 1, fp );
-			fread( &StartPositions[ Count ].Up.x, sizeof( float ), 1, fp );
-			fread( &StartPositions[ Count ].Up.y, sizeof( float ), 1, fp );
-			fread( &StartPositions[ Count ].Up.z, sizeof( float ), 1, fp );
-			fread( &StartPositions[ Count ].Group, sizeof( u_int16_t ), 1, fp );
-			fread( &OllyPad, sizeof( int16_t ), 1, fp );
+			fread_le( &StartPositions[ Count ].Pos.x, sizeof( float ), 1, fp );
+			fread_le( &StartPositions[ Count ].Pos.y, sizeof( float ), 1, fp );
+			fread_le( &StartPositions[ Count ].Pos.z, sizeof( float ), 1, fp );
+			fread_le( &StartPositions[ Count ].Dir.x, sizeof( float ), 1, fp );
+			fread_le( &StartPositions[ Count ].Dir.y, sizeof( float ), 1, fp );
+			fread_le( &StartPositions[ Count ].Dir.z, sizeof( float ), 1, fp );
+			fread_le( &StartPositions[ Count ].Up.x, sizeof( float ), 1, fp );
+			fread_le( &StartPositions[ Count ].Up.y, sizeof( float ), 1, fp );
+			fread_le( &StartPositions[ Count ].Up.z, sizeof( float ), 1, fp );
+			fread_le( &StartPositions[ Count ].Group, sizeof( u_int16_t ), 1, fp );
+			fread_le( &OllyPad, sizeof( int16_t ), 1, fp );
 			Mloadheader.Group[ StartPositions[ Count ].Group ].StartPosInThisGroup = Count;
 
 			if( FirstStartPositionInGroup[StartPositions[Count].Group] == (u_int16_t) -1 )

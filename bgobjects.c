@@ -32,6 +32,7 @@
 #include "controls.h"
 #include "util.h"
 #include "oct2.h"
+#include "lendian.h"
 
 /*===================================================================
 	External Variables
@@ -1029,8 +1030,8 @@ bool PreLoadBGOFiles( void )
 
 	if( fp != NULL )
 	{
-		fread( &MagicNumber, sizeof( u_int32_t ), 1, fp );
-		fread( &VersionNumber, sizeof( u_int32_t ), 1, fp );
+		fread_le( &MagicNumber, sizeof( u_int32_t ), 1, fp );
+		fread_le( &VersionNumber, sizeof( u_int32_t ), 1, fp );
 
 		if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != BGO_VERSION_NUMBER  ) )
 		{
@@ -1039,7 +1040,7 @@ bool PreLoadBGOFiles( void )
 			return( false );
 		}
 
-		fread( &NumBGObjects, sizeof( int16_t ), 1, fp );
+		fread_le( &NumBGObjects, sizeof( int16_t ), 1, fp );
 
 		if( NumBGObjects > MAXBGOBJECTS )
 		{
@@ -1060,28 +1061,28 @@ bool PreLoadBGOFiles( void )
 				
 				do
 				{
-					fread( &TempFilename[ i ], sizeof( int8_t ), 1, fp );
+					fread_le( &TempFilename[ i ], sizeof( int8_t ), 1, fp );
 					i++;
 				}
 				while( TempFilename[ ( i - 1 ) ] != 0 );
 
 				sprintf( &FilePtr->Filename[ 0 ], "data\\levels\\%s\\bgobjects\\%s", &ShortLevelNames[ LevelNum ][ 0 ], &TempFilename[ 0 ] );
 
-				fread( &FilePtr->Type, sizeof( int16_t ), 1, fp );
+				fread_le( &FilePtr->Type, sizeof( int16_t ), 1, fp );
 
-				fread( &FilePtr->Group, sizeof( int16_t ), 1, fp );
+				fread_le( &FilePtr->Group, sizeof( int16_t ), 1, fp );
 
-				fread( &FilePtr->Pos.x, sizeof( float ), 1, fp );
-				fread( &FilePtr->Pos.y, sizeof( float ), 1, fp );
-				fread( &FilePtr->Pos.z, sizeof( float ), 1, fp );
+				fread_le( &FilePtr->Pos.x, sizeof( float ), 1, fp );
+				fread_le( &FilePtr->Pos.y, sizeof( float ), 1, fp );
+				fread_le( &FilePtr->Pos.z, sizeof( float ), 1, fp );
 
-				fread( &FilePtr->Dir.x, sizeof( float ), 1, fp );
-				fread( &FilePtr->Dir.y, sizeof( float ), 1, fp );
-				fread( &FilePtr->Dir.z, sizeof( float ), 1, fp );
+				fread_le( &FilePtr->Dir.x, sizeof( float ), 1, fp );
+				fread_le( &FilePtr->Dir.y, sizeof( float ), 1, fp );
+				fread_le( &FilePtr->Dir.z, sizeof( float ), 1, fp );
 
-				fread( &FilePtr->Up.x, sizeof( float ), 1, fp );
-				fread( &FilePtr->Up.y, sizeof( float ), 1, fp );
-				fread( &FilePtr->Up.z, sizeof( float ), 1, fp );
+				fread_le( &FilePtr->Up.x, sizeof( float ), 1, fp );
+				fread_le( &FilePtr->Up.y, sizeof( float ), 1, fp );
+				fread_le( &FilePtr->Up.z, sizeof( float ), 1, fp );
 
 				switch( FilePtr->Type )
 				{
@@ -1095,48 +1096,48 @@ bool PreLoadBGOFiles( void )
 /*ÄÄÄÄÄÄÄÄÄ	DOOR ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ*/
 
 					case BGOTYPE_Door:
-						fread( &FilePtr->open_event, sizeof( int16_t ), 1, fp );
-						fread( &FilePtr->CloseEvent, sizeof( int16_t ), 1, fp );
-						fread( &FilePtr->ShotEvent, sizeof( int16_t ), 1, fp );
-						fread( &FilePtr->BumpEvent, sizeof( int16_t ), 1, fp );
-						fread( &FilePtr->PickupNeeded, sizeof( int32_t ), 1, fp );
-						fread( &FilePtr->OpenedBy, sizeof( int16_t ), 1, fp );
-						fread( &FilePtr->Locked, sizeof( int16_t ), 1, fp );
-						fread( &FilePtr->DoorSfxType, sizeof( int16_t ), 1, fp );
+						fread_le( &FilePtr->open_event, sizeof( int16_t ), 1, fp );
+						fread_le( &FilePtr->CloseEvent, sizeof( int16_t ), 1, fp );
+						fread_le( &FilePtr->ShotEvent, sizeof( int16_t ), 1, fp );
+						fread_le( &FilePtr->BumpEvent, sizeof( int16_t ), 1, fp );
+						fread_le( &FilePtr->PickupNeeded, sizeof( int32_t ), 1, fp );
+						fread_le( &FilePtr->OpenedBy, sizeof( int16_t ), 1, fp );
+						fread_le( &FilePtr->Locked, sizeof( int16_t ), 1, fp );
+						fread_le( &FilePtr->DoorSfxType, sizeof( int16_t ), 1, fp );
 						RequestDoorTypeSFX( FilePtr->DoorSfxType );
 						break;
 
 /*ÄÄÄÄÄÄÄÄÄ	LOOPING ANIM ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ*/
 
 					case BGOTYPE_Looping_Anim:
-						fread( &FilePtr->ShotEvent, sizeof( int16_t ), 1, fp );
-						fread( &FilePtr->BumpEvent, sizeof( int16_t ), 1, fp );
-						fread( &FilePtr->EndEvent, sizeof( int16_t ), 1, fp );
-						fread( &FilePtr->GenType, sizeof( int16_t ), 1, fp );
-						fread( &FilePtr->Delay, sizeof( float ), 1, fp );
+						fread_le( &FilePtr->ShotEvent, sizeof( int16_t ), 1, fp );
+						fread_le( &FilePtr->BumpEvent, sizeof( int16_t ), 1, fp );
+						fread_le( &FilePtr->EndEvent, sizeof( int16_t ), 1, fp );
+						fread_le( &FilePtr->GenType, sizeof( int16_t ), 1, fp );
+						fread_le( &FilePtr->Delay, sizeof( float ), 1, fp );
 						break;
 
 /*ÄÄÄÄÄÄÄÄÄ	ONEOFF ANIM ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ*/
 
 					case BGOTYPE_OneOff_Anim:
-						fread( &FilePtr->ShotEvent, sizeof( int16_t ), 1, fp );
-						fread( &FilePtr->BumpEvent, sizeof( int16_t ), 1, fp );
-						fread( &FilePtr->EndEvent, sizeof( int16_t ), 1, fp );
-						fread( &FilePtr->GenType, sizeof( int16_t ), 1, fp );
-						fread( &FilePtr->Delay, sizeof( float ), 1, fp );
-						fread( &FilePtr->DestroyAtEnd, sizeof( int16_t ), 1, fp );
+						fread_le( &FilePtr->ShotEvent, sizeof( int16_t ), 1, fp );
+						fread_le( &FilePtr->BumpEvent, sizeof( int16_t ), 1, fp );
+						fread_le( &FilePtr->EndEvent, sizeof( int16_t ), 1, fp );
+						fread_le( &FilePtr->GenType, sizeof( int16_t ), 1, fp );
+						fread_le( &FilePtr->Delay, sizeof( float ), 1, fp );
+						fread_le( &FilePtr->DestroyAtEnd, sizeof( int16_t ), 1, fp );
 						break;
 
 /*ÄÄÄÄÄÄÄÄÄ	MULTISTEP ANIM ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ*/
 
 					case BGOTYPE_MultipleStep_Anim:
-						fread( &FilePtr->ShotEvent, sizeof( int16_t ), 1, fp );
-						fread( &FilePtr->BumpEvent, sizeof( int16_t ), 1, fp );
-						fread( &FilePtr->EndEvent, sizeof( int16_t ), 1, fp );
-						fread( &FilePtr->DestroyAtEnd, sizeof( int16_t ), 1, fp );
-						fread( &FilePtr->OpenedBy, sizeof( int16_t ), 1, fp );
-						fread( &FilePtr->NumIntervals, sizeof( u_int16_t ), 1, fp );
-						fread( &FilePtr->DamagePerInterval, sizeof( float ), 1, fp );
+						fread_le( &FilePtr->ShotEvent, sizeof( int16_t ), 1, fp );
+						fread_le( &FilePtr->BumpEvent, sizeof( int16_t ), 1, fp );
+						fread_le( &FilePtr->EndEvent, sizeof( int16_t ), 1, fp );
+						fread_le( &FilePtr->DestroyAtEnd, sizeof( int16_t ), 1, fp );
+						fread_le( &FilePtr->OpenedBy, sizeof( int16_t ), 1, fp );
+						fread_le( &FilePtr->NumIntervals, sizeof( u_int16_t ), 1, fp );
+						fread_le( &FilePtr->DamagePerInterval, sizeof( float ), 1, fp );
 						break;
 
 /*ÄÄÄÄÄÄÄÄÄ	SEQUENCES ANIM ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ*/

@@ -26,6 +26,7 @@
 #include "sfx.h"
 #include "ships.h"
 #include "util.h"
+#include "lendian.h"
 
 /*===================================================================
 		Defines
@@ -106,8 +107,8 @@ bool TeleportsLoad( char * Filename )
 
 
 	u_int32Pnt = (u_int32_t *) Buffer;
-	MagicNumber = *u_int32Pnt++;
-	VersionNumber = *u_int32Pnt++;
+	MagicNumber = LE( *u_int32Pnt++ );
+	VersionNumber = LE( *u_int32Pnt++ );
 	Buffer = (char *) u_int32Pnt;
 
 	if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != TELEPORTS_VERSION_NUMBER  ) )
@@ -119,7 +120,7 @@ bool TeleportsLoad( char * Filename )
 	
 	
 	Uint16Pnt = (u_int16_t *) Buffer;
-	NumOfTeleports = *Uint16Pnt++;
+	NumOfTeleports = LE( *Uint16Pnt++ );
 	Buffer = (char *) Uint16Pnt;
 
 	Teleports	= (TELEPORT *) malloc( NumOfTeleports * sizeof(TELEPORT) );
@@ -133,9 +134,9 @@ bool TeleportsLoad( char * Filename )
 	for( i = 0 ; i < NumOfTeleports ; i++ )
 	{
 		Uint16Pnt = (u_int16_t *) Buffer;
-		TPpnt->Group = *Uint16Pnt++;
-		TPpnt->Status = *Uint16Pnt++;
-//		TPpnt->Type = *Uint16Pnt++;
+		TPpnt->Group = LE( *Uint16Pnt++ );
+		TPpnt->Status = LE( *Uint16Pnt++ );
+//		TPpnt->Type = LE( *Uint16Pnt++ );
 		if( TeleportsGroupLink[TPpnt->Group] )
 		{
 			TPpnt->NextInGroup = TeleportsGroupLink[TPpnt->Group];
@@ -145,7 +146,7 @@ bool TeleportsLoad( char * Filename )
 			TPpnt->NextInGroup = NULL;
 		}
 
-		TPpnt->num_links = *Uint16Pnt++;
+		TPpnt->num_links = LE( *Uint16Pnt++ );
 		if( TPpnt->num_links > MAXTELEPORTLINKS )
 		{
 			Msg( "Teleports : To many Links in %s\n", Filename );
@@ -154,40 +155,40 @@ bool TeleportsLoad( char * Filename )
 
 		for( e = 0 ; e < TPpnt->num_links ; e++ )
 		{
-			TPpnt->Links[e] = *Uint16Pnt++;
+			TPpnt->Links[e] = LE( *Uint16Pnt++ );
 		}
 		
 		Buffer = (char *) Uint16Pnt;
 		floatpnt = (float *) Buffer;
 
-		TPpnt->Pos.x = *floatpnt++;
-		TPpnt->Pos.y = *floatpnt++;
-		TPpnt->Pos.z = *floatpnt++;
+		TPpnt->Pos.x = LE( *floatpnt++ );
+		TPpnt->Pos.y = LE( *floatpnt++ );
+		TPpnt->Pos.z = LE( *floatpnt++ );
 
 #if TELEPORTS_VERSION_NUMBER >= 2
-		TPpnt->Dir.x = *floatpnt++;
-		TPpnt->Dir.y = *floatpnt++;
-		TPpnt->Dir.z = *floatpnt++;
+		TPpnt->Dir.x = LE( *floatpnt++ );
+		TPpnt->Dir.y = LE( *floatpnt++ );
+		TPpnt->Dir.z = LE( *floatpnt++ );
 
-		TPpnt->Up.x = *floatpnt++;
-		TPpnt->Up.y = *floatpnt++;
-		TPpnt->Up.z = *floatpnt++;
+		TPpnt->Up.x = LE( *floatpnt++ );
+		TPpnt->Up.y = LE( *floatpnt++ );
+		TPpnt->Up.z = LE( *floatpnt++ );
 #endif
 
-		TPpnt->half_size.x = *floatpnt++;
-		TPpnt->half_size.y = *floatpnt++;
-		TPpnt->half_size.z = *floatpnt++;
+		TPpnt->half_size.x = LE( *floatpnt++ );
+		TPpnt->half_size.y = LE( *floatpnt++ );
+		TPpnt->half_size.z = LE( *floatpnt++ );
 		Buffer = (char *) floatpnt;
   
 		Uint16Pnt = (u_int16_t *) Buffer;
-		TPpnt->zone_type = *Uint16Pnt++;
+		TPpnt->zone_type = LE( *Uint16Pnt++ );
 		Buffer = (char *) Uint16Pnt;
 		
 		if( TPpnt->zone_type != ZONE_Sphere )
 		{
 			// convex hull...
 			Uint16Pnt = (u_int16_t *) Buffer;
-			TPpnt->num_sides = *Uint16Pnt++;
+			TPpnt->num_sides = LE( *Uint16Pnt++ );
 			Buffer = (char *) Uint16Pnt;
 			
 			TPpnt->Zone = (TRIGGER_ZONE*) malloc( TPpnt->num_sides * sizeof( TRIGGER_ZONE ) );
@@ -201,10 +202,10 @@ bool TeleportsLoad( char * Filename )
 			floatpnt = (float * ) Buffer;
 			for( j = 0 ; j < TPpnt->num_sides ; j++ )
 			{
-				ZonePnt->normal.x = *floatpnt++;
-				ZonePnt->normal.y = *floatpnt++;
-				ZonePnt->normal.z = *floatpnt++;
-				ZonePnt->offset   = *floatpnt++;
+				ZonePnt->normal.x = LE( *floatpnt++ );
+				ZonePnt->normal.y = LE( *floatpnt++ );
+				ZonePnt->normal.z = LE( *floatpnt++ );
+				ZonePnt->offset   = LE( *floatpnt++ );
 				ZonePnt++;
 			}
 			Buffer = (char*) floatpnt;

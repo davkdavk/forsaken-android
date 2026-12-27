@@ -25,6 +25,7 @@
 #include "visi.h"
 #include "text.h"
 #include "util.h"
+#include "lendian.h"
 
 #define GOAL_VERSION_NUMBER		(1)
 
@@ -109,8 +110,8 @@ bool GoalLoad( void )
 	if( Read_Size != File_Size ) return false;
 
 	u_int32_tpnt = (u_int32_t *) Buffer;
-	MagicNumber = *u_int32_tpnt++;
-	VersionNumber = *u_int32_tpnt++;
+	MagicNumber = LE( *u_int32_tpnt++ );
+	VersionNumber = LE( *u_int32_tpnt++ );
 	Buffer = (char *) u_int32_tpnt;
 
 	if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != GOAL_VERSION_NUMBER  ) )
@@ -120,7 +121,7 @@ bool GoalLoad( void )
 	}
 
 	u_int16_tpnt = (u_int16_t *) Buffer;
-	NumGoals = *u_int16_tpnt++;
+	NumGoals = LE( *u_int16_tpnt++ );
 	Buffer = (char*) u_int16_tpnt;
 	Goal = (GOAL *) calloc( NumGoals, sizeof( GOAL ) );	
 	if ( !Goal )
@@ -133,34 +134,34 @@ bool GoalLoad( void )
 	for( i = 0 ; i < NumGoals ; i++ )
 	{
 		u_int16_tpnt = (u_int16_t *) Buffer;
-		GoalPnt->group = *u_int16_tpnt++;
-		GoalPnt->type = *u_int16_tpnt++;
+		GoalPnt->group = LE( *u_int16_tpnt++ );
+		GoalPnt->type = LE( *u_int16_tpnt++ );
 		GoalPnt->team = -1;
 		GoalPnt->state = GOALSTATE_Off;
 
 		floatpnt = (float * ) u_int16_tpnt;
-		GoalPnt->pos.x = *floatpnt++;
-		GoalPnt->pos.y = *floatpnt++;
-		GoalPnt->pos.z = *floatpnt++;
-		GoalPnt->half_size.x = *floatpnt++;
-		GoalPnt->half_size.y = *floatpnt++;
-		GoalPnt->half_size.z = *floatpnt++;
-		GoalPnt->dir.x = *floatpnt++;
-		GoalPnt->dir.y = *floatpnt++;
-		GoalPnt->dir.z = *floatpnt++;
-		GoalPnt->up.x = *floatpnt++;
-		GoalPnt->up.y = *floatpnt++;
-		GoalPnt->up.z = *floatpnt++;
-		GoalPnt->width = *floatpnt++;
-		GoalPnt->height = *floatpnt++;
-		GoalPnt->depth = *floatpnt++;
+		GoalPnt->pos.x = LE( *floatpnt++ );
+		GoalPnt->pos.y = LE( *floatpnt++ );
+		GoalPnt->pos.z = LE( *floatpnt++ );
+		GoalPnt->half_size.x = LE( *floatpnt++ );
+		GoalPnt->half_size.y = LE( *floatpnt++ );
+		GoalPnt->half_size.z = LE( *floatpnt++ );
+		GoalPnt->dir.x = LE( *floatpnt++ );
+		GoalPnt->dir.y = LE( *floatpnt++ );
+		GoalPnt->dir.z = LE( *floatpnt++ );
+		GoalPnt->up.x = LE( *floatpnt++ );
+		GoalPnt->up.y = LE( *floatpnt++ );
+		GoalPnt->up.z = LE( *floatpnt++ );
+		GoalPnt->width = LE( *floatpnt++ );
+		GoalPnt->height = LE( *floatpnt++ );
+		GoalPnt->depth = LE( *floatpnt++ );
 
 		Buffer = (char*) floatpnt;
 		if( GoalPnt->type != ZONE_Sphere )
 		{
 			// convex hull...
 			u_int16_tpnt = (u_int16_t*) Buffer;
-			GoalPnt->num_sides = *u_int16_tpnt++;
+			GoalPnt->num_sides = LE( *u_int16_tpnt++ );
 			Buffer = (char*) u_int16_tpnt;
 			if ( GoalPnt->num_sides )
 				GoalPnt->Zone = (TRIGGER_ZONE*) malloc( GoalPnt->num_sides * sizeof( TRIGGER_ZONE ) );
@@ -179,10 +180,10 @@ bool GoalLoad( void )
 			
 			for( j = 0 ; j < GoalPnt->num_sides ; j++ )
 			{
-				ZonePnt->normal.x = *floatpnt++;
-				ZonePnt->normal.y = *floatpnt++;
-				ZonePnt->normal.z = *floatpnt++;
-				ZonePnt->offset   = *floatpnt++;
+				ZonePnt->normal.x = LE( *floatpnt++ );
+				ZonePnt->normal.y = LE( *floatpnt++ );
+				ZonePnt->normal.z = LE( *floatpnt++ );
+				ZonePnt->offset   = LE( *floatpnt++ );
 				ZonePnt++;
 			}
 			Buffer = (char*) floatpnt;

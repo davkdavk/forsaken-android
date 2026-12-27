@@ -58,7 +58,7 @@ extern	MATRIX		MATRIX_Identity;
 //	D3DEXECUTEBUFFERDESC	Portal_debdesc;
 //	D3DEXECUTEDATA			Portal_d3dexdata;
 //	LPDIRECT3DEXECUTEBUFFER Portal_Execs[ MAXPORTALEXECS ];
-	RENDEROBJECT			Portal_Execs[ MAXPORTALEXECS ];
+	LEVELRENDEROBJECT			Portal_Execs[ MAXPORTALEXECS ];
 	int16_t					Num_Portal_Execs = 0;
 	int16_t					ShowPortal = 0;
 
@@ -69,7 +69,7 @@ extern	MATRIX		MATRIX_Identity;
 //	D3DEXECUTEBUFFERDESC	Skin_debdesc;
 //	D3DEXECUTEDATA			Skin_d3dexdata;
 //	LPDIRECT3DEXECUTEBUFFER Skin_Execs[ MAXSKINEXECS ];
-	RENDEROBJECT			Skin_Execs[ MAXSKINEXECS ];
+	LEVELRENDEROBJECT			Skin_Execs[ MAXSKINEXECS ];
 	int16_t					Num_Skin_Execs = 0;
 	int16_t					ShowSkin = 0;
 	bool					ShowTrigZones = false;

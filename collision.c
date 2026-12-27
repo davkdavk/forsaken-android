@@ -26,6 +26,7 @@
 #include "secondary.h"
 #include "restart.h"
 #include "util.h"
+#include "lendian.h"
 
 //#undef COLLISION_FUDGE
 //#define COLLISION_FUDGE	(0.065F)
@@ -162,8 +163,8 @@ bool MCload( char * Filename , MCLOADHEADER * MCloadheader )
 	MCloadheader->Buffer = Buffer;
 
 	Uint32Pnt = (u_int32_t *) Buffer;
-	MagicNumber = *Uint32Pnt++;
-	VersionNumber = *Uint32Pnt++;
+	MagicNumber = LE( *Uint32Pnt++ );
+	VersionNumber = LE( *Uint32Pnt++ );
 	Buffer = (char *) Uint32Pnt;
 
 	if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != MC_VERSION_NUMBER  ) )
@@ -174,17 +175,18 @@ bool MCload( char * Filename , MCLOADHEADER * MCloadheader )
 
 	Uint16Pnt = (u_int16_t *) Buffer;
 	/*	get the number of Groups	*/
-	MCloadheader->num_of_groups = *Uint16Pnt++;
+	MCloadheader->num_of_groups = LE( *Uint16Pnt++ );
 	Buffer = (char *) Uint16Pnt;		
 
 	for( i=0 ; i<MCloadheader->num_of_groups;i++)
 	{
 		/* get the number of polys in the group	*/
 		Uint16Pnt = (u_int16_t *) Buffer;
-		MCloadheader->num_of_faces_in_group[i] = *Uint16Pnt++ ;
+		MCloadheader->num_of_faces_in_group[i] = LE( *Uint16Pnt++ ) ;
 		Buffer = (char *) Uint16Pnt;		
 		/* make a note of the address of the Faces	*/
 		MCloadheader->GroupFacePnt[i] = (MCFACE *) Buffer;
+		LE32_ARRAY( Buffer, MCloadheader->num_of_faces_in_group[i] * sizeof(MCFACE) / 4 );
 		Buffer += ( MCloadheader->num_of_faces_in_group[i] * sizeof(MCFACE) );
 	}
 #endif // POLYGONAL_COLLISIONS

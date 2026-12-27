@@ -44,7 +44,7 @@ void AddTransExe( /*LPD3DMATRIX Matrix*/RENDERMATRIX *Matrix , /*LPDIRECT3DEXECU
 			TransExe[NumOfTransExe].Matrix = *Matrix;
 		}
 //		TransExe[NumOfTransExe].lpExBuf = lpExBuf;
-		TransExe[NumOfTransExe].renderObject = (*renderObject);
+		TransExe[NumOfTransExe].renderObject = *(LEVELRENDEROBJECT*) renderObject;
 		TransExe[NumOfTransExe].Model = Model;
 		TransExe[NumOfTransExe].NumVerts = NumVerts;
 		TransExe[NumOfTransExe].group = group;

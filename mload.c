@@ -107,6 +107,7 @@ num_start_points : u_int16_t
 #include "util.h"
 #include "oct2.h"
 #include "render.h"
+#include "lendian.h"
 
 /*===================================================================
 		Externals...	
@@ -162,13 +163,13 @@ static bool read_visible( MLOADHEADER * Mloadheader, VISTREE *v, u_int16_t group
 
 	ok = true;
 	ptr = *Uint16PntPtr;
-	if ( *ptr < MAXPORTALSPERGROUP ) // nb cannot check against Mloadheader->Group[group].num_portals yet...
+	if ( LE( *ptr ) < MAXPORTALSPERGROUP ) // nb cannot check against Mloadheader->Group[group].num_portals yet...
 	{
-		v->portal = &Mloadheader->Group[group].Portal[*ptr++];
-		v->group = *ptr++;
+		v->portal = &Mloadheader->Group[group].Portal[LE( *ptr++ )];
+		v->group = LE( *ptr++ );
 		if ( v->group < Mloadheader->num_groups )
 		{
-			v->num_visible = *ptr++;
+			v->num_visible = LE( *ptr++ );
 			if ( v->num_visible )
 			{
 				v->visible = (VISTREE *) calloc( v->num_visible, sizeof( VISTREE ) );
@@ -381,7 +382,7 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 
 	/*	get the number of groups	*/
 	Uint16Pnt = (u_int16_t *) Buffer;
-	Mloadheader->num_groups = *Uint16Pnt++;
+	Mloadheader->num_groups = LE( *Uint16Pnt++ );
 	Buffer = (char *) Uint16Pnt;		
 
 	if ( Mloadheader->num_groups > MAXGROUPS )
@@ -395,7 +396,7 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 		GroupTris[ group ] = 0;
 		/*	get the number of execbufs in this group	*/
 		Uint16Pnt = (u_int16_t *) Buffer;
-		Mloadheader->Group[group].num_execbufs = *Uint16Pnt++;
+		Mloadheader->Group[group].num_execbufs = LE( *Uint16Pnt++ );
 		Buffer = (char *) Uint16Pnt;		
 	
 		if ( Mloadheader->Group[group].num_execbufs > MAXEXECBUFSPERGROUP )
@@ -409,16 +410,16 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 			Mloadheader->Group[group].num_animating_polys[execbuf] = 0;
 			
 			int16Pnt = (int16_t *) Buffer;
-			ExecSize = 	*int16Pnt++;
+			ExecSize = 	LE( *int16Pnt++ );
 			ExecSize += 512;
 			Buffer = (char *) int16Pnt;		
 			
 			Uint16Pnt = (u_int16_t *) Buffer;
 
 			/*	get the type of execution buffer	*/
-			exec_type = *Uint16Pnt++;
+			exec_type = LE( *Uint16Pnt++ );
 			/*	get the number of verts in execution buffer	*/
-			num_vertices =	*Uint16Pnt++;     
+			num_vertices =	LE( *Uint16Pnt++ );     
 			Buffer = (char *) Uint16Pnt;		
 	
 			/*	record how what type of exec buffer	*/
@@ -448,7 +449,9 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 			/*	copy the vertex data into the execute buffer	*/
 			for ( i=0 ; i<num_vertices; i++)
 			{
-				LPOLDLVERTEX old = lpLVERTEX2;
+				__typeof__( *lpLVERTEX2 ) Old;	// in order and aligned
+				LPOLDLVERTEX old = &Old;
+				LE32_COPY( &Old, lpLVERTEX2, sizeof( Old ) );
 
 				lpLVERTEX[i].x = old->x;
 				lpLVERTEX[i].y = old->y;
@@ -499,7 +502,7 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 			Buffer = (char *) lpLVERTEX2;
 			
 			Uint16Pnt = (u_int16_t *) Buffer;
-			num_triangle_groups = *Uint16Pnt++;    
+			num_triangle_groups = LE( *Uint16Pnt++ );    
 			Buffer = (char *) Uint16Pnt;
 
 			triangleCount = 0;
@@ -513,7 +516,7 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 
 				temp += 4;
 
-				numTriangles = *temp++;
+				numTriangles = LE( *temp++ );
 
 				tempBuffer = (char*) temp;
 				MFacePnt = (MFACE *) tempBuffer;
@@ -554,11 +557,11 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 			for ( i=0 ; i<num_triangle_groups; i++)
 			{
 				Uint16Pnt = (u_int16_t *) Buffer;
-				texture_type = *Uint16Pnt++;
-				group_vertex_start = *Uint16Pnt++;
-				group_vertex_num = *Uint16Pnt++;
-				tpage = *Uint16Pnt++;
-				num_triangles = *Uint16Pnt++;    
+				texture_type = LE( *Uint16Pnt++ );
+				group_vertex_start = LE( *Uint16Pnt++ );
+				group_vertex_num = LE( *Uint16Pnt++ );
+				tpage = LE( *Uint16Pnt++ );
+				num_triangles = LE( *Uint16Pnt++ );    
 				Buffer = (char *) Uint16Pnt;
 				
 				GroupTris[ group ] += num_triangles;
@@ -569,9 +572,9 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 				/*	copy the faces data into the execute buffer	*/
 				for( e=0; e<num_triangles; e++)
 				{
-					FacePnt.v1 = MFacePnt->v1;
-					FacePnt.v2 = MFacePnt->v2;
-					FacePnt.v3 = MFacePnt->v3;
+					FacePnt.v1 = LE( MFacePnt->v1 );
+					FacePnt.v2 = LE( MFacePnt->v2 );
+					FacePnt.v3 = LE( MFacePnt->v3 );
 
 					lpIndices[ibIndex] = FacePnt.v1;
 					ibIndex++;
@@ -580,16 +583,16 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 					lpIndices[ibIndex] = FacePnt.v3;
 					ibIndex++;
 /*
-					FacePnt->v1 = MFacePnt->v1;
-					FacePnt->v2 = MFacePnt->v2;
-					FacePnt->v3 = MFacePnt->v3;
+					FacePnt->v1 = LE( MFacePnt->v1 );
+					FacePnt->v2 = LE( MFacePnt->v2 );
+					FacePnt->v3 = LE( MFacePnt->v3 );
 */
 
-					lpNormals->nx = MFacePnt->nx;
-					lpNormals->ny = MFacePnt->ny;
-					lpNormals->nz = MFacePnt->nz;
+					lpNormals->nx = LE( MFacePnt->nx );
+					lpNormals->ny = LE( MFacePnt->ny );
+					lpNormals->nz = LE( MFacePnt->nz );
 
-					if ( MFacePnt->pad & 1 )
+					if ( LE( MFacePnt->pad ) & 1 )
 					{
 						// colourkey triangle found
 						colourkey++;
@@ -598,7 +601,7 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 					//if ( AllWires )
 						//FacePnt->wFlags = D3DTRIFLAG_EDGEENABLETRIANGLE;
 					//else
-						//FacePnt->wFlags = MFacePnt->pad;
+						//FacePnt->wFlags = LE( MFacePnt->pad );
 
 					FixUV( &FacePnt, lpBufStart, tpage, Mloadheader->Group[group].originalVerts[execbuf] );
 					//FacePnt++;
@@ -655,11 +658,11 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 	
 	Uint16Pnt = (u_int16_t *) Buffer;
 	// is there any vispoly info.....
-	if ( *Uint16Pnt != 0)
+	if ( LE( *Uint16Pnt ) != 0)
 	{
 		u_int16_t pnum, vnum;
 
-		if ( *Uint16Pnt != 2 )
+		if ( LE( *Uint16Pnt ) != 2 )
 		{
 			Msg( "Mload : Not in new recursive format\n" );
 			return false; // error if not in new recursive group/portal visibility tree format
@@ -683,14 +686,14 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 
 			VertPnt = ( VERT* )	Buffer;
 			/*	get the center position of the group	*/
-			Mloadheader->Group[group].center = *VertPnt++;
+			Mloadheader->Group[group].center = LE( *VertPnt++ );
 			/*	get the size of the group	*/
-			Mloadheader->Group[group].half_size = *VertPnt++;
+			Mloadheader->Group[group].half_size = LE( *VertPnt++ );
 			Buffer = ( char * ) VertPnt;
 
 			Uint16Pnt = (u_int16_t *) Buffer;
 			/*	get the number of portals in the group	*/
-			Mloadheader->Group[group].num_portals = *Uint16Pnt++;    
+			Mloadheader->Group[group].num_portals = LE( *Uint16Pnt++ );    
 			Buffer = (char *) Uint16Pnt;		
 			if(Mloadheader->Group[group].num_portals > MAXPORTALSPERGROUP)
 			{
@@ -704,7 +707,7 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 			{
 				Uint16Pnt = (u_int16_t *) Buffer;
 				/*	get the number of Verts in the Portal	*/
-				Mloadheader->Group[group].Portal[portal].num_vertices_in_portal = *Uint16Pnt++;
+				Mloadheader->Group[group].Portal[portal].num_vertices_in_portal = LE( *Uint16Pnt++ );
 				Buffer = (char *) Uint16Pnt;		
 
 				if(Mloadheader->Group[group].Portal[portal].num_vertices_in_portal > MAXVERTSPERPORTAL)
@@ -721,7 +724,7 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 					VertPnt = ( VERT* )	Buffer;
 					for( verts = 0 ; verts < length ; verts++ )
 					{
-						VERT vert = *VertPnt++;
+						VERT vert = LE( *VertPnt++ );
 						sum.x += vert.x;
 						sum.y += vert.y;
 						sum.z += vert.z;
@@ -743,7 +746,7 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 					
 				Uint16Pnt = (u_int16_t *) Buffer;
 				// get the polys in the portal
-				Mloadheader->Group[group].Portal[portal].num_polys_in_portal = *Uint16Pnt++;
+				Mloadheader->Group[group].Portal[portal].num_polys_in_portal = LE( *Uint16Pnt++ );
 
 				if ( Mloadheader->Group[group].Portal[portal].num_polys_in_portal > MAXPOLYSPERPORTAL )
 				{
@@ -754,10 +757,10 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 				for ( pnum = 0; pnum < Mloadheader->Group[group].Portal[portal].num_polys_in_portal; pnum++ )
 				{
 #if 1
-					Mloadheader->Group[group].Portal[portal].Poly[pnum] = * (MCFACE *) Uint16Pnt;
+					LE32_COPY( &Mloadheader->Group[group].Portal[portal].Poly[pnum], Uint16Pnt, sizeof( MCFACE ) );
 					Uint16Pnt = (u_int16_t *) ( ( (MCFACE *) Uint16Pnt) + 1 );
 #else
-					Mloadheader->Group[group].Portal[portal].Poly[pnum].num_vertices_in_poly = *Uint16Pnt++;
+					Mloadheader->Group[group].Portal[portal].Poly[pnum].num_vertices_in_poly = LE( *Uint16Pnt++ );
 					if ( Mloadheader->Group[group].Portal[portal].Poly[pnum].num_vertices_in_poly > MAXVERTSPERPORTALPOLY )
 					{
 						Msg( "Mload : More than MAXVERTSPERPORTALPOLY\n" );
@@ -765,7 +768,7 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 					}
 					for ( verts = 0; verts < Mloadheader->Group[group].Portal[portal].Poly[pnum].num_vertices_in_poly; verts++ )
 					{
-						vnum = *Uint16Pnt++;
+						vnum = LE( *Uint16Pnt++ );
 						if ( vnum >= Mloadheader->Group[group].Portal[portal].num_vertices_in_portal )
 						{
 							Msg( "Mload : Different num of verts in portal\n" );
@@ -786,13 +789,13 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 			for( portal = 0 ; portal < Mloadheader->Group[group].num_portals ; portal ++ )
 			{
 				Mloadheader->Group[group].Portal[portal].visible.portal = &Mloadheader->Group[group].Portal[portal];
-				Mloadheader->Group[group].Portal[portal].visible.group = *Uint16Pnt++;
+				Mloadheader->Group[group].Portal[portal].visible.group = LE( *Uint16Pnt++ );
 				if ( Mloadheader->Group[group].Portal[portal].visible.group >= Mloadheader->num_groups )
 				{
 					Msg( "Mload : Group > Num groups\n" );
 					return false;
 				}
-				Mloadheader->Group[group].Portal[portal].visible.num_visible = *Uint16Pnt++;
+				Mloadheader->Group[group].Portal[portal].visible.num_visible = LE( *Uint16Pnt++ );
 				if ( Mloadheader->Group[group].Portal[portal].visible.num_visible > 0 )
 				{
 					Mloadheader->Group[group].Portal[portal].visible.visible =
@@ -834,12 +837,12 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 ===================================================================*/
 		Uint16Pnt = (u_int16_t *) Buffer;
 		// is there any cell index info.....
-		if ( *Uint16Pnt++ != 0)
+		if ( LE( *Uint16Pnt++ ) != 0)
 		{
 			Buffer = (char *) Uint16Pnt;		
 
 			FloatPnt = ( float * ) Buffer;
-			Mloadheader->CellSize = 1.0F / *FloatPnt++;
+			Mloadheader->CellSize = 1.0F / LE( *FloatPnt++ );
 			Buffer = (char * ) FloatPnt;
 	
 			for( group=0 ; group<Mloadheader->num_groups; group++)
@@ -850,14 +853,14 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 				for( execbuf=0 ; execbuf<Mloadheader->Group[group].num_execbufs; execbuf++)
 				{
 					FloatPnt = (float * ) Buffer;
-					Mloadheader->Group[group].cell_origin[execbuf].x = *FloatPnt++;
-					Mloadheader->Group[group].cell_origin[execbuf].y = *FloatPnt++;
-					Mloadheader->Group[group].cell_origin[execbuf].z = *FloatPnt++;
+					Mloadheader->Group[group].cell_origin[execbuf].x = LE( *FloatPnt++ );
+					Mloadheader->Group[group].cell_origin[execbuf].y = LE( *FloatPnt++ );
+					Mloadheader->Group[group].cell_origin[execbuf].z = LE( *FloatPnt++ );
 					Buffer = (char * ) FloatPnt;
 					Uint16Pnt = (u_int16_t *) Buffer;
-					Mloadheader->Group[group].xcells[execbuf] = *Uint16Pnt++;
-					Mloadheader->Group[group].ycells[execbuf] = *Uint16Pnt++;
-					Mloadheader->Group[group].zcells[execbuf] = *Uint16Pnt++;
+					Mloadheader->Group[group].xcells[execbuf] = LE( *Uint16Pnt++ );
+					Mloadheader->Group[group].ycells[execbuf] = LE( *Uint16Pnt++ );
+					Mloadheader->Group[group].zcells[execbuf] = LE( *Uint16Pnt++ );
 					Mloadheader->Group[group].numofcells[execbuf] =	Mloadheader->Group[group].xcells[execbuf] *
 																	Mloadheader->Group[group].ycells[execbuf] *
 																	Mloadheader->Group[group].zcells[execbuf];
@@ -881,14 +884,16 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 						return false;
 					}
 #endif
-					Mloadheader->Group[group].num_vertex_indices[execbuf] = *Uint16Pnt++;
+					Mloadheader->Group[group].num_vertex_indices[execbuf] = LE( *Uint16Pnt++ );
 
+					LE16_ARRAY( Uint16Pnt, Mloadheader->Group[group].num_vertex_indices[execbuf] );
 					Mloadheader->Group[group].vertex_index_pnt[execbuf] = Uint16Pnt;
 
 					Uint16Pnt += Mloadheader->Group[group].num_vertex_indices[execbuf];
 
 					VertexCellPnt  = (VERTEXCELL * ) Uint16Pnt;
 
+					LE16_ARRAY( VertexCellPnt, Mloadheader->Group[group].numofcells[execbuf] * 2 );
 					Mloadheader->Group[group].vertex_cell_pnt[execbuf] = VertexCellPnt;
 
 					VertexCellPnt += Mloadheader->Group[group].numofcells[execbuf];
@@ -900,7 +905,7 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 				ambient = (COLOR *) Buffer;
 				for ( i = 0; i < Mloadheader->Group[group].numofcells[0]; i++ )
 				{
-					Mloadheader->Group[group].colour_cell_pnt[0][i] = *ambient++;
+					Mloadheader->Group[group].colour_cell_pnt[0][i] = LE( *ambient++ );
 				}
 				Buffer = (char *) ambient;
 #endif
@@ -911,7 +916,7 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
  *		Start of Start Pos Stuff
 ===================================================================*/
 		Uint16Pnt = (u_int16_t *) Buffer;
-		num_start_positions = *Uint16Pnt++;
+		num_start_positions = LE( *Uint16Pnt++ );
 		Buffer = (char *) Uint16Pnt;		
 
 		for( i = 0 ; i < MAXGROUPS ; i++ )
@@ -921,16 +926,16 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 		StartPosPnt = (STARTPOS * ) Buffer;
 		for( i = 0 ; i < num_start_positions ; i++ )
 		{
-			StartPositions[i].Pos.x = StartPosPnt->Pos.x;
-			StartPositions[i].Pos.y = StartPosPnt->Pos.y;
-			StartPositions[i].Pos.z = StartPosPnt->Pos.z;
-			StartPositions[i].Dir.x = StartPosPnt->Dir.x;
-			StartPositions[i].Dir.y = StartPosPnt->Dir.y;
-			StartPositions[i].Dir.z = StartPosPnt->Dir.z;
-			StartPositions[i].Up.x = StartPosPnt->Up.x;
-			StartPositions[i].Up.y = StartPosPnt->Up.y;
-			StartPositions[i].Up.z = StartPosPnt->Up.z;
-			StartPositions[i].Group = StartPosPnt->Group;
+			StartPositions[i].Pos.x = LE( StartPosPnt->Pos.x );
+			StartPositions[i].Pos.y = LE( StartPosPnt->Pos.y );
+			StartPositions[i].Pos.z = LE( StartPosPnt->Pos.z );
+			StartPositions[i].Dir.x = LE( StartPosPnt->Dir.x );
+			StartPositions[i].Dir.y = LE( StartPosPnt->Dir.y );
+			StartPositions[i].Dir.z = LE( StartPosPnt->Dir.z );
+			StartPositions[i].Up.x = LE( StartPosPnt->Up.x );
+			StartPositions[i].Up.y = LE( StartPosPnt->Up.y );
+			StartPositions[i].Up.z = LE( StartPosPnt->Up.z );
+			StartPositions[i].Group = LE( StartPosPnt->Group );
 			//Make a note in each group of which Start point is in there...
 			Mloadheader->Group[StartPositions[i].Group].StartPosInThisGroup = i;
 			if( FirstStartPositionInGroup[StartPositions[i].Group] == (u_int16_t) -1 )
@@ -950,15 +955,15 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 ===================================================================*/
 		Uint16Pnt = (u_int16_t *) Buffer;
 		// is there any up vector info.....
-		if ( *Uint16Pnt++ != 0)
+		if ( LE( *Uint16Pnt++ ) != 0)
 		{
 			Buffer = (char *) Uint16Pnt;
 			up = (float *) Buffer;
 			for ( i = 0; i < Mloadheader->num_groups; i++ )
 			{
-				Mloadheader->Group[ i ].up.x = *up++;
-				Mloadheader->Group[ i ].up.y = *up++;
-				Mloadheader->Group[ i ].up.z = *up++;
+				Mloadheader->Group[ i ].up.x = LE( *up++ );
+				Mloadheader->Group[ i ].up.y = LE( *up++ );
+				Mloadheader->Group[ i ].up.z = LE( *up++ );
 			}
 			Buffer = (char *) up;
 		}
@@ -977,7 +982,7 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 
 	// Background Animation Stuff......
 	Uint16Pnt = (u_int16_t *) Buffer;
-	num_animations = *Uint16Pnt++;
+	num_animations = LE( *Uint16Pnt++ );
 	Mloadheader->AnimData.num_animations = num_animations;
 	Buffer = (char *) Uint16Pnt;
 	
@@ -985,14 +990,14 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 	{
 		for( i = 0 ; i < num_animations ; i++ )
 		{
-			frames = *Uint16Pnt++;
-			maxloops = *Uint16Pnt++;
-			animsize = *Uint16Pnt++;
+			frames = LE( *Uint16Pnt++ );
+			maxloops = LE( *Uint16Pnt++ );
+			animsize = LE( *Uint16Pnt++ );
 			Mloadheader->AnimData.AnimSeq[i] = (u_int16_t *) malloc( animsize * sizeof( u_int16_t ) );
 			Uint16Pnt2 = Mloadheader->AnimData.AnimSeq[i];
 			for( e = 0 ; e < animsize ; e++ )
 			{
-				*Uint16Pnt2++ = *Uint16Pnt++;
+				*Uint16Pnt2++ = LE( *Uint16Pnt++ );
 			}
 		}
 		Buffer = ( char * ) Uint16Pnt;
@@ -1003,7 +1008,7 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 			{
 				// Animating background polys......		
 				Uint16Pnt = (u_int16_t *) Buffer;
-				Mloadheader->Group[group].num_animating_polys[execbuf] = *Uint16Pnt++;
+				Mloadheader->Group[group].num_animating_polys[execbuf] = LE( *Uint16Pnt++ );
 				Buffer = ( char * ) Uint16Pnt;
 				if( Mloadheader->Group[group].num_animating_polys[execbuf] != 0 )
 				{
@@ -1039,9 +1044,9 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 					for( i = 0 ; i < Mloadheader->Group[group].num_animating_polys[execbuf] ; i++ )
 					{
 						Uint16Pnt = (u_int16_t *) Buffer;
-						animation = *Uint16Pnt++;
-						frames = *Uint16Pnt++;
-						vertices = *Uint16Pnt++;
+						animation = LE( *Uint16Pnt++ );
+						frames = LE( *Uint16Pnt++ );
+						vertices = LE( *Uint16Pnt++ );
 		
 		
 						PolyAnim->State = TEXTUREANIM_Go;
@@ -1079,15 +1084,15 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 						Uint16Pnt = (u_int16_t *) Buffer;
 						for( e = 0 ; e < vertices  ; e++ )
 						{
-							*intPnt++ = *Uint16Pnt++;
+							*intPnt++ = LE( *Uint16Pnt++ );
 						}
 						Buffer = ( char * ) Uint16Pnt;
 		
 						FloatPnt = (float*) Buffer;
 						for( o = 0 ; o < vertices*frames ; o++ )
 						{
-							TanimUV->u = *FloatPnt++;
-							TanimUV->v = *FloatPnt++;
+							TanimUV->u = LE( *FloatPnt++ );
+							TanimUV->v = LE( *FloatPnt++ );
 							TanimUV++;
 						}
 						Buffer = ( char * ) FloatPnt;
@@ -1106,7 +1111,7 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 	}
 
 	Uint16Pnt = (u_int16_t *) Buffer;
-	NumColours = *Uint16Pnt++;
+	NumColours = LE( *Uint16Pnt++ );
 
 	if( NumColours )
 	{
@@ -1115,7 +1120,7 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 
 		for( group=0; group < Mloadheader->num_groups; group++ )
 		{
-			TempColour = *Uint32Pnt++;
+			TempColour = LE( *Uint32Pnt++ );
 			Mloadheader->Group[group].BGClear_Flag	= (int16_t) ( ( TempColour >> 24 ) & 255 );
 			Mloadheader->Group[group].BGClear_Red	= ( ( ( (float) ( ( TempColour >> 16 ) & 255 ) ) ) / 255.0F );
 			Mloadheader->Group[group].BGClear_Green = ( ( ( (float) ( ( TempColour >> 8 ) & 255 ) ) ) / 255.0F );
@@ -1141,9 +1146,9 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 	Mloadheader->AnimData.TAnimInfoIndex = NULL;
 	Mloadheader->AnimData.num_animating_polys = 0;
 	Uint16Pnt = (u_int16_t *) Buffer;
-	if( *Uint16Pnt++)
+	if( LE( *Uint16Pnt++ ))
 	{
-		Mloadheader->AnimData.num_animating_polys = *Uint16Pnt++;
+		Mloadheader->AnimData.num_animating_polys = LE( *Uint16Pnt++ );
 		Mloadheader->AnimData.TAnimInfoIndex = ( TEXTUREANIMINFOINDEX * ) malloc( Mloadheader->AnimData.num_animating_polys * sizeof(TEXTUREANIMINFOINDEX) );
 	   
 		TAnimInfoIndexPnt = Mloadheader->AnimData.TAnimInfoIndex;
@@ -1154,11 +1159,11 @@ bool Mload( char * Filename, MLOADHEADER * Mloadheader  )
 		}
 		for( i = 0 ; i < Mloadheader->AnimData.num_animating_polys ; i++ )
 		{
-			group = *Uint16Pnt++;
-			execbuf = *Uint16Pnt++;
-			polyanim = *Uint16Pnt++;
-			initstate = *Uint16Pnt++;
-			whenstoppedtriggermod = (int16_t) *Uint16Pnt++;
+			group = LE( *Uint16Pnt++ );
+			execbuf = LE( *Uint16Pnt++ );
+			polyanim = LE( *Uint16Pnt++ );
+			initstate = LE( *Uint16Pnt++ );
+			whenstoppedtriggermod = (int16_t) LE( *Uint16Pnt++ );
 
 			PolyAnim = Mloadheader->Group[group].polyanim[execbuf];
 			PolyAnim += polyanim;
@@ -1456,8 +1461,8 @@ bool PreMload( char * Filename, MLOADHEADER * Mloadheader  )
 #endif
 
 	Uint32Pnt = (u_int32_t *) Buffer;
-	MagicNumber = *Uint32Pnt++;
-	VersionNumber = *Uint32Pnt++;
+	MagicNumber = LE( *Uint32Pnt++ );
+	VersionNumber = LE( *Uint32Pnt++ );
 	Buffer = (char *) Uint32Pnt;
 
 	if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != MXV_VERSION_NUMBER  ) )
@@ -1468,7 +1473,7 @@ bool PreMload( char * Filename, MLOADHEADER * Mloadheader  )
 
 	Uint16Pnt = (u_int16_t *) Buffer;
 
-	Mloadheader->num_texture_files = *Uint16Pnt++;
+	Mloadheader->num_texture_files = LE( *Uint16Pnt++ );
 	Buffer = (char *) Uint16Pnt;		
 
 	if ( Mloadheader->num_texture_files > MAXTPAGESPERMLOAD )
@@ -1815,7 +1820,7 @@ void ReadSoundInfo( MLOADHEADER *m, char **pbuf )
 	{
 		for ( k = 0; k < m->num_groups; k++ )
 		{
-			SoundInfo[ j ][ k ] = *buf++;
+			SoundInfo[ j ][ k ] = LE( *buf++ );
 		}
 	}
 

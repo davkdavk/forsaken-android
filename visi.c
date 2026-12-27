@@ -27,6 +27,7 @@
 #include "util.h"
 #include "water.h"
 #include "render.h"
+#include "lendian.h"
 
 extern render_info_t render_info;
 
@@ -397,13 +398,13 @@ bool ReadGroupConnections( MLOADHEADER *m, char **pbuf )
 	buf = *pbuf;
 
 	// read connectivity table
-	memmove( ConnectedGroup.table, buf, tabsize );
+	LE32_COPY( ConnectedGroup.table, buf, tabsize );
 	buf += tabsize;
 
 	buf16 = (u_int16_t *) buf;
 	for ( g = 0; g < m->num_groups; g++ )
 	{
-		ConnectedGroup.list[ g ].groups = *buf16++;
+		ConnectedGroup.list[ g ].groups = LE( *buf16++ );
 		if ( ConnectedGroup.list[ g ].groups )
 		{
 			ConnectedGroup.list[ g ].group = (u_int16_t *) calloc( ConnectedGroup.list[ g ].groups, sizeof( u_int16_t ) );
@@ -412,20 +413,20 @@ bool ReadGroupConnections( MLOADHEADER *m, char **pbuf )
 				Msg( "ReadGroupConnections: failed X_calloc for ConnectedGroup.list[ %d ]\n", g );
 				return false;
 			}
-			memmove( ConnectedGroup.list[ g ].group, buf16, ConnectedGroup.list[ g ].groups * sizeof( u_int16_t ) );
+			LE16_COPY( ConnectedGroup.list[ g ].group, buf16, ConnectedGroup.list[ g ].groups * sizeof( u_int16_t ) );
 			buf16 += ConnectedGroup.list[ g ].groups;
 		}
 	}
 	buf = (char *) buf16;
 
 	// read visibility summary table
-	memmove( VisibleGroup.table, buf, tabsize );
+	LE32_COPY( VisibleGroup.table, buf, tabsize );
 	buf += tabsize;
 
 	buf16 = (u_int16_t *) buf;
 	for ( g = 0; g < m->num_groups; g++ )
 	{
-		VisibleGroup.list[ g ].groups = *buf16++;
+		VisibleGroup.list[ g ].groups = LE( *buf16++ );
 		if ( VisibleGroup.list[ g ].groups )
 		{
 			VisibleGroup.list[ g ].group = (u_int16_t *) calloc( VisibleGroup.list[ g ].groups, sizeof( u_int16_t ) );
@@ -434,20 +435,20 @@ bool ReadGroupConnections( MLOADHEADER *m, char **pbuf )
 				Msg( "ReadGroupConnections: failed X_calloc for VisibleGroup.list[ %d ]\n", g );
 				return false;
 			}
-			memmove( VisibleGroup.list[ g ].group, buf16, VisibleGroup.list[ g ].groups * sizeof( u_int16_t ) );
+			LE16_COPY( VisibleGroup.list[ g ].group, buf16, VisibleGroup.list[ g ].groups * sizeof( u_int16_t ) );
 			buf16 += VisibleGroup.list[ g ].groups;
 		}
 	}
 	buf = (char *) buf16;
 
 	// read indirect visibility summary table
-	memmove( IndirectVisibleGroup.table, buf, tabsize );
+	LE32_COPY( IndirectVisibleGroup.table, buf, tabsize );
 	buf += tabsize;
 
 	buf16 = (u_int16_t *) buf;
 	for ( g = 0; g < m->num_groups; g++ )
 	{
-		IndirectVisibleGroup.list[ g ].groups = *buf16++;
+		IndirectVisibleGroup.list[ g ].groups = LE( *buf16++ );
 		if ( IndirectVisibleGroup.list[ g ].groups )
 		{
 			IndirectVisibleGroup.list[ g ].group = (u_int16_t *) calloc( IndirectVisibleGroup.list[ g ].groups, sizeof( u_int16_t ) );
@@ -456,7 +457,7 @@ bool ReadGroupConnections( MLOADHEADER *m, char **pbuf )
 				Msg( "ReadGroupConnections: failed X_calloc for IndirectVisibleGroup.list[ %d ]\n", g );
 				return false;
 			}
-			memmove( IndirectVisibleGroup.list[ g ].group, buf16, IndirectVisibleGroup.list[ g ].groups * sizeof( u_int16_t ) );
+			LE16_COPY( IndirectVisibleGroup.list[ g ].group, buf16, IndirectVisibleGroup.list[ g ].groups * sizeof( u_int16_t ) );
 			buf16 += IndirectVisibleGroup.list[ g ].groups;
 		}
 	}

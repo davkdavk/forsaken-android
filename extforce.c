@@ -26,6 +26,7 @@
 #include "ships.h"
 #include "skin.h"
 #include "util.h"
+#include "lendian.h"
 
 /*===================================================================
 		Defines
@@ -104,8 +105,8 @@ bool ExternalForcesLoad( char * Filename )
 		return( false );
 	}
 	u_int32Pnt = (int32_t *) Buffer;
-	MagicNumber = *u_int32Pnt++;
-	VersionNumber = *u_int32Pnt++;
+	MagicNumber = LE( *u_int32Pnt++ );
+	VersionNumber = LE( *u_int32Pnt++ );
 	Buffer = (char *) u_int32Pnt;
 
 	if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != EXTERNALFORCES_VERSION_NUMBER  ) )
@@ -117,7 +118,7 @@ bool ExternalForcesLoad( char * Filename )
 
 
 	int32Pnt = (int32_t *) Buffer;
-	NumOfExternalForces = *int32Pnt++;
+	NumOfExternalForces = LE( *int32Pnt++ );
 	Buffer = (char *) int32Pnt;
 
 	ExternalForces	= (EXTERNALFORCE *) malloc( NumOfExternalForces * sizeof(EXTERNALFORCE) );
@@ -132,9 +133,9 @@ bool ExternalForcesLoad( char * Filename )
 	for( i = 0 ; i < NumOfExternalForces ; i++ )
 	{
 		Uint16Pnt = (u_int16_t *) Buffer;
-		EFpnt->Status = *Uint16Pnt++;
-		EFpnt->ForceType = *Uint16Pnt++;
-		EFpnt->Group = *Uint16Pnt++;
+		EFpnt->Status = LE( *Uint16Pnt++ );
+		EFpnt->ForceType = LE( *Uint16Pnt++ );
+		EFpnt->Group = LE( *Uint16Pnt++ );
 		Buffer = (char *) Uint16Pnt;
 
 		if( ExternalForcesGroupLink[EFpnt->Group] )
@@ -147,40 +148,40 @@ bool ExternalForcesLoad( char * Filename )
 		}
 
 		floatpnt = (float *) Buffer;
-		EFpnt->Origin.x = *floatpnt++;
-		EFpnt->Origin.y = *floatpnt++;
-		EFpnt->Origin.z = *floatpnt++;
-		EFpnt->Dir.x = *floatpnt++;
-		EFpnt->Dir.y = *floatpnt++;
-		EFpnt->Dir.z = *floatpnt++;
-		EFpnt->Up.x = *floatpnt++;
-		EFpnt->Up.y = *floatpnt++;
-		EFpnt->Up.z = *floatpnt++;
-		EFpnt->MinForce = *floatpnt++;
-		EFpnt->MaxForce = *floatpnt++;
-		EFpnt->Width = *floatpnt++;
-		EFpnt->Height = *floatpnt++;
-		EFpnt->Range = 1.0F / *floatpnt++;
+		EFpnt->Origin.x = LE( *floatpnt++ );
+		EFpnt->Origin.y = LE( *floatpnt++ );
+		EFpnt->Origin.z = LE( *floatpnt++ );
+		EFpnt->Dir.x = LE( *floatpnt++ );
+		EFpnt->Dir.y = LE( *floatpnt++ );
+		EFpnt->Dir.z = LE( *floatpnt++ );
+		EFpnt->Up.x = LE( *floatpnt++ );
+		EFpnt->Up.y = LE( *floatpnt++ );
+		EFpnt->Up.z = LE( *floatpnt++ );
+		EFpnt->MinForce = LE( *floatpnt++ );
+		EFpnt->MaxForce = LE( *floatpnt++ );
+		EFpnt->Width = LE( *floatpnt++ );
+		EFpnt->Height = LE( *floatpnt++ );
+		EFpnt->Range = 1.0F / LE( *floatpnt++ );
 		Buffer = (char *) floatpnt;
 
 		Uint16Pnt = (u_int16_t *) Buffer;
-		EFpnt->Type = *Uint16Pnt++;
+		EFpnt->Type = LE( *Uint16Pnt++ );
 		Buffer = (char *) Uint16Pnt;
 		floatpnt = (float *) Buffer;
 
-		EFpnt->Pos.x = *floatpnt++;
-		EFpnt->Pos.y = *floatpnt++;
-		EFpnt->Pos.z = *floatpnt++;
-		EFpnt->half_size.x = *floatpnt++;
-		EFpnt->half_size.y = *floatpnt++;
-		EFpnt->half_size.z = *floatpnt++;
+		EFpnt->Pos.x = LE( *floatpnt++ );
+		EFpnt->Pos.y = LE( *floatpnt++ );
+		EFpnt->Pos.z = LE( *floatpnt++ );
+		EFpnt->half_size.x = LE( *floatpnt++ );
+		EFpnt->half_size.y = LE( *floatpnt++ );
+		EFpnt->half_size.z = LE( *floatpnt++ );
 		Buffer = (char *) floatpnt;
 		
 		if( EFpnt->Type != ZONE_Sphere )
 		{
 			// convex hull...
 			Uint16Pnt = (u_int16_t *) Buffer;
-			EFpnt->num_sides = *Uint16Pnt++;
+			EFpnt->num_sides = LE( *Uint16Pnt++ );
 			Buffer = (char *) Uint16Pnt;
 			
 			EFpnt->Zone = (TRIGGER_ZONE*) malloc( EFpnt->num_sides * sizeof( TRIGGER_ZONE ) );
@@ -198,10 +199,10 @@ bool ExternalForcesLoad( char * Filename )
 // appears that the file data stops !
 // but we were told that there was more data...
 // we would need to properly track the location in the stream and not go over the stream size
-				ZonePnt->normal.x = *floatpnt++;
-				ZonePnt->normal.y = *floatpnt++;
-				ZonePnt->normal.z = *floatpnt++;
-				ZonePnt->offset   = *floatpnt++;
+				ZonePnt->normal.x = LE( *floatpnt++ );
+				ZonePnt->normal.y = LE( *floatpnt++ );
+				ZonePnt->normal.z = LE( *floatpnt++ );
+				ZonePnt->offset   = LE( *floatpnt++ );
 				ZonePnt++;
 			}
 			Buffer = (char*) floatpnt;

@@ -35,6 +35,7 @@
 #include "title.h"
 #include "util.h"
 #include "oct2.h"
+#include "lendian.h"
 
 #ifdef OPT_ON
 #pragma optimize( "gty", on )
@@ -4265,8 +4266,8 @@ bool PreLoadEnemies( void )
 
 	if( fp != NULL )
 	{
-		fread( &MagicNumber, sizeof( u_int32_t ), 1, fp );
-		fread( &VersionNumber, sizeof( u_int32_t ), 1, fp );
+		fread_le( &MagicNumber, sizeof( u_int32_t ), 1, fp );
+		fread_le( &VersionNumber, sizeof( u_int32_t ), 1, fp );
 
 		if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != NME_VERSION_NUMBER  ) )
 		{
@@ -4275,22 +4276,22 @@ bool PreLoadEnemies( void )
 			return( false );
 		}
 
-		fread( &NumInitEnemies, sizeof( int16_t ), 1, fp );
+		fread_le( &NumInitEnemies, sizeof( int16_t ), 1, fp );
 		NumKilledEnemies = 0;
 
 		for( Count = 0; Count < NumInitEnemies; Count++ )
 		{
-			fread( &Group, sizeof( u_int16_t ), 1, fp );
-			fread( &ModelNum, sizeof( u_int16_t ), 1, fp );
-			fread( &GenType, sizeof( u_int16_t ), 1, fp );
-			fread( &Pos, sizeof( VECTOR ), 1, fp );
-			fread( &DirVector, sizeof( VECTOR ), 1, fp );
-			fread( &UpVector, sizeof( VECTOR ), 1, fp );
-			fread( &TriggerMod, sizeof( u_int16_t ), 1, fp );
-			fread( &Network, sizeof( u_int32_t ), 1, fp );
-			fread( &Pickup, sizeof( int16_t ), 1, fp );
-			fread( &Formationlink, sizeof( int16_t ), 1, fp );
-			fread( &GenerationDelay, sizeof( float ), 1, fp );
+			fread_le( &Group, sizeof( u_int16_t ), 1, fp );
+			fread_le( &ModelNum, sizeof( u_int16_t ), 1, fp );
+			fread_le( &GenType, sizeof( u_int16_t ), 1, fp );
+			fread_le( &Pos, sizeof( VECTOR ), 1, fp );
+			fread_le( &DirVector, sizeof( VECTOR ), 1, fp );
+			fread_le( &UpVector, sizeof( VECTOR ), 1, fp );
+			fread_le( &TriggerMod, sizeof( u_int16_t ), 1, fp );
+			fread_le( &Network, sizeof( u_int32_t ), 1, fp );
+			fread_le( &Pickup, sizeof( int16_t ), 1, fp );
+			fread_le( &Formationlink, sizeof( int16_t ), 1, fp );
+			fread_le( &GenerationDelay, sizeof( float ), 1, fp );
 
 			if( EnemyTypes[ ModelNum ].ModelFilename[ 0 ] )
 			{
@@ -4477,8 +4478,8 @@ bool LoadEnemies( void )
 
 	if( fp != NULL )
 	{
-		fread( &MagicNumber, sizeof( u_int32_t ), 1, fp );
-		fread( &VersionNumber, sizeof( u_int32_t ), 1, fp );
+		fread_le( &MagicNumber, sizeof( u_int32_t ), 1, fp );
+		fread_le( &VersionNumber, sizeof( u_int32_t ), 1, fp );
 
 		if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != NME_VERSION_NUMBER  ) )
 		{
@@ -4487,21 +4488,21 @@ bool LoadEnemies( void )
 			return( false );
 		}
 
-		fread( &NumInitEnemies, sizeof( int16_t ), 1, fp );
+		fread_le( &NumInitEnemies, sizeof( int16_t ), 1, fp );
 
 		for( Count = 0; Count < NumInitEnemies; Count++ )
 		{
-			fread( &Group, sizeof( u_int16_t ), 1, fp );
-			fread( &EnemyType, sizeof( u_int16_t ), 1, fp );
-			fread( &GenType, sizeof( u_int16_t ), 1, fp );
-			fread( &Pos, sizeof( VECTOR ), 1, fp );
-			fread( &DirVector, sizeof( VECTOR ), 1, fp );
-			fread( &UpVector, sizeof( VECTOR ), 1, fp );
-			fread( &TriggerMod, sizeof( u_int16_t ), 1, fp );
-			fread( &Network, sizeof( u_int32_t ), 1, fp );
-			fread( &Pickup, sizeof( int16_t ), 1, fp );
-			fread( &Formationlink, sizeof( int16_t ), 1, fp );
-			fread( &GenerationDelay, sizeof( float ), 1, fp );
+			fread_le( &Group, sizeof( u_int16_t ), 1, fp );
+			fread_le( &EnemyType, sizeof( u_int16_t ), 1, fp );
+			fread_le( &GenType, sizeof( u_int16_t ), 1, fp );
+			fread_le( &Pos, sizeof( VECTOR ), 1, fp );
+			fread_le( &DirVector, sizeof( VECTOR ), 1, fp );
+			fread_le( &UpVector, sizeof( VECTOR ), 1, fp );
+			fread_le( &TriggerMod, sizeof( u_int16_t ), 1, fp );
+			fread_le( &Network, sizeof( u_int32_t ), 1, fp );
+			fread_le( &Pickup, sizeof( int16_t ), 1, fp );
+			fread_le( &Formationlink, sizeof( int16_t ), 1, fp );
+			fread_le( &GenerationDelay, sizeof( float ), 1, fp );
 
 			ModelNum = EnemyType;
 

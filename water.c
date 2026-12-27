@@ -20,6 +20,7 @@
 #include "water.h"
 #include "util.h"
 #include "oct2.h"
+#include "lendian.h"
 
 /*===================================================================
 		Externs...	
@@ -128,8 +129,8 @@ bool PreWaterLoad( char * Filename )
 	}
 
 	Uint32Pnt = (u_int32_t *) Buffer;
-	MagicNumber = *Uint32Pnt++;
-	VersionNumber = *Uint32Pnt++;
+	MagicNumber = LE( *Uint32Pnt++ );
+	VersionNumber = LE( *Uint32Pnt++ );
 	Buffer = (char *) Uint32Pnt;
 
 	if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != WAT_VERSION_NUMBER  ) )
@@ -140,7 +141,7 @@ bool PreWaterLoad( char * Filename )
 
 	Uint16Pnt = (u_int16_t *) Buffer;
 
-	NumOfWaterObjects = *Uint16Pnt++;
+	NumOfWaterObjects = LE( *Uint16Pnt++ );
 	Buffer = (char *) Uint16Pnt;		
 	// get the Tpage sorted out...
 	FileNamePnt = (char *) &buf[0];
@@ -181,17 +182,17 @@ bool WaterLoad( void )
 		return true;
 
 	Uint16Pnt = (u_int16_t *) Buffer;
-	NumOfGroups = *Uint16Pnt++;
+	NumOfGroups = LE( *Uint16Pnt++ );
 	Buffer = (char*) Uint16Pnt;
 
 	for( i = 0 ; i < NumOfGroups ; i++ )
 	{
 		Uint16Pnt = (u_int16_t *) Buffer;
-		GroupWaterInfo[i] = *Uint16Pnt++;
+		GroupWaterInfo[i] = LE( *Uint16Pnt++ );
 		Buffer = (char*) Uint16Pnt;
 
 		D3DColourPnt = (COLOR *) Buffer;
-		col = *D3DColourPnt++;
+		col = LE( *D3DColourPnt++ );
 
 		GroupWaterIntensity_Red[i] = RGBA_GETRED(col) * ONEOVER255;
 		GroupWaterIntensity_Green[i] = RGBA_GETGREEN(col) * ONEOVER255;
@@ -218,22 +219,22 @@ bool WaterLoad( void )
 	{
 		WO->Status = WATERSTATUS_STATIC;
 		Uint16Pnt = (u_int16_t *) Buffer;
-		WO->Group = *Uint16Pnt++;
+		WO->Group = LE( *Uint16Pnt++ );
 		FloatPnt = (float*) Uint16Pnt;
 
-		WO->Pos.x = *FloatPnt++;
-		WO->Pos.y = *FloatPnt++;
-		WO->Pos.z = *FloatPnt++;
+		WO->Pos.x = LE( *FloatPnt++ );
+		WO->Pos.y = LE( *FloatPnt++ );
+		WO->Pos.z = LE( *FloatPnt++ );
 		WO->offset = 0.0F;
 		GroupWaterLevel[WO->Group] = WO->Pos.y + WATER_CELLSIZE;
 
-		WO->XSize = *FloatPnt++;
-		WO->YSize = *FloatPnt++;
+		WO->XSize = LE( *FloatPnt++ );
+		WO->YSize = LE( *FloatPnt++ );
 
-		WO->uTL = *FloatPnt++;	// Uv coords...	Top Left...
-		WO->vTL = *FloatPnt++;	// Uv coords...	Top Left...
-		WO->uBR = *FloatPnt++;	// Uv coords...	Bottom Right...
-		WO->vBR = *FloatPnt++;	// Uv coords...	Bottom Right...
+		WO->uTL = LE( *FloatPnt++ );	// Uv coords...	Top Left...
+		WO->vTL = LE( *FloatPnt++ );	// Uv coords...	Top Left...
+		WO->uBR = LE( *FloatPnt++ );	// Uv coords...	Bottom Right...
+		WO->vBR = LE( *FloatPnt++ );	// Uv coords...	Bottom Right...
 
 		WO->uRange = WO->uBR - WO->uTL;
 		WO->vRange = WO->vBR - WO->vTL;
@@ -264,7 +265,7 @@ bool WaterLoad( void )
 		Buffer = (char *) FloatPnt;		
 
 		D3DColourPnt = (COLOR *) Buffer;
-		col = *D3DColourPnt++;
+		col = LE( *D3DColourPnt++ );
 		WO->Red = RGBA_GETRED(col) * ONEOVER255;
 		WO->Green = RGBA_GETGREEN(col) * ONEOVER255;
 		WO->Blue = RGBA_GETBLUE(col) * ONEOVER255;
@@ -272,19 +273,19 @@ bool WaterLoad( void )
 		
 		FloatPnt = (float*) Buffer;
 
-		WO->MaxLevel = *FloatPnt++;
-		WO->MinLevel = *FloatPnt++;
-		WO->FillRate = *FloatPnt++ / 60.0F;
-		WO->DrainRate = *FloatPnt++ / 60.0F;
-		WO->Density = *FloatPnt++;
-		WO->MaxWaveSize = *FloatPnt++;
+		WO->MaxLevel = LE( *FloatPnt++ );
+		WO->MinLevel = LE( *FloatPnt++ );
+		WO->FillRate = LE( *FloatPnt++ ) / 60.0F;
+		WO->DrainRate = LE( *FloatPnt++ ) / 60.0F;
+		WO->Density = LE( *FloatPnt++ );
+		WO->MaxWaveSize = LE( *FloatPnt++ );
 		Buffer = (char *) FloatPnt;		
 
 		Uint16Pnt = (u_int16_t *) Buffer;
-		WO->Trigger_WhenFilled = *Uint16Pnt++;
-		WO->Trigger_WhenDrained = *Uint16Pnt++;
+		WO->Trigger_WhenFilled = LE( *Uint16Pnt++ );
+		WO->Trigger_WhenDrained = LE( *Uint16Pnt++ );
 		int16Pnt = (int16_t*) Uint16Pnt;
-		WO->Damage = (((float) *int16Pnt++) / 60.0F);
+		WO->Damage = (((float) LE( *int16Pnt++ )) / 60.0F);
 		Buffer = (char *) int16Pnt;
 
 		WO++;

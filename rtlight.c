@@ -13,6 +13,7 @@
 #include "util.h"
 #include "rtlight.h"
 #include "lights.h"
+#include "lendian.h"
 
 
 #ifdef OPT_ON
@@ -33,7 +34,7 @@
 
 
 #define fread_var( F, V ) \
-	if ( fread( &(V), sizeof( V ), 1, (F) ) != 1 ) \
+	if ( fread_le( &(V), sizeof( V ), 1, (F) ) != 1 ) \
 	{\
 		rt_lights = 0;\
 		fclose( F );\

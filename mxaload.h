@@ -54,10 +54,17 @@ typedef struct MXAVERT {
 
 
 typedef struct COLOR_RGBA {
+#if defined( __BYTE_ORDER__ ) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+	u_int8_t a;
+	u_int8_t r;
+	u_int8_t g;
+	u_int8_t b;
+#else
 	u_int8_t b;
 	u_int8_t g;
 	u_int8_t r;
 	u_int8_t a;
+#endif
 } COLOR_RGBA;
 
 typedef struct MXAGROUP{
@@ -66,7 +73,7 @@ typedef struct MXAGROUP{
 	u_int16_t	num_verts_per_execbuf[MAXEXECBUFSPERGROUP];
 	u_int16_t	num_polys_per_execbuf[MAXEXECBUFSPERGROUP];
 	u_int16_t	num_texture_groups[MAXMXATEXTUREGROUPSPER];
-	RENDEROBJECT renderObject[MAXEXECBUFSPERGROUP];
+	LEVELRENDEROBJECT renderObject[MAXEXECBUFSPERGROUP]; // no model has more than 3 texture groups
 	LPLVERTEX originalVerts[MAXEXECBUFSPERGROUP];
 	LPTRIANGLE poly_ptr	[MAXEXECBUFSPERGROUP];
 	u_int32_t	texture_group_vert_off[MAXEXECBUFSPERGROUP][MAXMXATEXTUREGROUPSPER];

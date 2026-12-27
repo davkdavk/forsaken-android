@@ -30,6 +30,7 @@
 
 #include "spotfx.h"
 #include "util.h"
+#include "lendian.h"
 
 /*===================================================================
 	Defines
@@ -98,13 +99,13 @@ bool PreLoadCompObj( int8_t * path, u_int16_t * BaseModel, bool LevelSpecific )
 
 	if( fp != NULL )
 	{
-		if( fread( &MagicNumber, sizeof( u_int32_t ), 1, fp ) != 1 )
+		if( fread_le( &MagicNumber, sizeof( u_int32_t ), 1, fp ) != 1 )
 		{
 			Msg( "PreLoadCompObj() Corrupt Componented Object (.COB) file %s", path );
 			return( false );
 		}
 
-		if( fread( &VersionNumber, sizeof( u_int32_t ), 1, fp ) != 1 )
+		if( fread_le( &VersionNumber, sizeof( u_int32_t ), 1, fp ) != 1 )
 		{
 			Msg( "PreLoadCompObj() Corrupt Componented Object (.COB) file %s", path );
 			return( false );
@@ -117,7 +118,7 @@ bool PreLoadCompObj( int8_t * path, u_int16_t * BaseModel, bool LevelSpecific )
 			return( false );
 		}
 
-		if( fread( &NumModels, sizeof( int16_t ), 1, fp ) != 1 )
+		if( fread_le( &NumModels, sizeof( int16_t ), 1, fp ) != 1 )
 		{
 			Msg( "PreLoadCompObj() Corrupt Componented Object (.COB) file %s", path );
 			return( false );
@@ -131,7 +132,7 @@ bool PreLoadCompObj( int8_t * path, u_int16_t * BaseModel, bool LevelSpecific )
 		
 				do
 				{
-					if( fread( &ModNames[ (*BaseModel) + Count ].Name[ i ], sizeof( int8_t ), 1, fp ) != 1 )
+					if( fread_le( &ModNames[ (*BaseModel) + Count ].Name[ i ], sizeof( int8_t ), 1, fp ) != 1 )
 					{
 						Msg( "PreLoadCompObj() Corrupt Componented Object (.COB) file %s", path );
 						return( false );
@@ -213,8 +214,8 @@ COMP_OBJ * LoadCompObj( int8_t * path, VECTOR * Pos, VECTOR * Dir, u_int16_t Gro
 
 	if( fp != NULL )
 	{
-		fread( &MagicNumber, sizeof( u_int32_t ), 1, fp );
-		fread( &VersionNumber, sizeof( u_int32_t ), 1, fp );
+		fread_le( &MagicNumber, sizeof( u_int32_t ), 1, fp );
+		fread_le( &VersionNumber, sizeof( u_int32_t ), 1, fp );
 
 		if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != COB_VERSION_NUMBER  ) )
 		{
@@ -227,13 +228,13 @@ COMP_OBJ * LoadCompObj( int8_t * path, VECTOR * Pos, VECTOR * Dir, u_int16_t Gro
 
 		if( CompsPtr )
 		{
-			fread( &NumModels, sizeof( int16_t ), 1, fp );
+			fread_le( &NumModels, sizeof( int16_t ), 1, fp );
 		
 			for( Count = 0; Count < NumModels; Count++ )
 			{
 				do
 				{
-					fread( &TempChar, sizeof( int8_t ), 1, fp );		// Skip model filenames
+					fread_le( &TempChar, sizeof( int8_t ), 1, fp );		// Skip model filenames
 				}
 				while( TempChar );
 			}
@@ -324,7 +325,7 @@ FILE * LoadCompObjChildren( FILE * fp, COMP_OBJ * Comp, int16_t NumComp,
 
 	for( CompCount = 0; CompCount < NumComp; CompCount++ )
 	{
-		fread( &ID, sizeof( int16_t ), 1, fp );
+		fread_le( &ID, sizeof( int16_t ), 1, fp );
 
 		Comp->Flags = COMPFLAG_Enable;
 		Comp->ID = ID;
@@ -442,7 +443,7 @@ FILE * LoadCompObjChildren( FILE * fp, COMP_OBJ * Comp, int16_t NumComp,
 			Comp->ModelIndex = (u_int16_t) -1;
 		}
 	
-		fread( &NumTrans, sizeof( int16_t ), 1, fp );
+		fread_le( &NumTrans, sizeof( int16_t ), 1, fp );
 		
 		NumMorphs = 0;
 
@@ -458,9 +459,9 @@ FILE * LoadCompObjChildren( FILE * fp, COMP_OBJ * Comp, int16_t NumComp,
 
 				for( Count = 0; Count < NumTrans; Count++ )
 				{
-					fread( &TransPtr[ Count ].Type, sizeof( int16_t ), 1, fp );
-					fread( &TransStart, sizeof( float ), 1, fp );
-					fread( &TransDuration, sizeof( float ), 1, fp );
+					fread_le( &TransPtr[ Count ].Type, sizeof( int16_t ), 1, fp );
+					fread_le( &TransStart, sizeof( float ), 1, fp );
+					fread_le( &TransDuration, sizeof( float ), 1, fp );
 		
 					if( ( TransStart + TransDuration ) > *Time ) *Time = ( TransStart + TransDuration );
 
@@ -474,10 +475,10 @@ FILE * LoadCompObjChildren( FILE * fp, COMP_OBJ * Comp, int16_t NumComp,
 							if( TransPtr[ Count ].Data != NULL )
 							{
 								AniTransPtr = (ANI_TRANSLATE *) TransPtr[ Count ].Data;
-								fread( &AniTransPtr->Trans.x, sizeof( float ), 1, fp );
-								fread( &AniTransPtr->Trans.y, sizeof( float ), 1, fp );
-								fread( &AniTransPtr->Trans.z, sizeof( float ), 1, fp );
-								fread( &AniTransPtr->Local, sizeof( int16_t ), 1, fp );
+								fread_le( &AniTransPtr->Trans.x, sizeof( float ), 1, fp );
+								fread_le( &AniTransPtr->Trans.y, sizeof( float ), 1, fp );
+								fread_le( &AniTransPtr->Trans.z, sizeof( float ), 1, fp );
+								fread_le( &AniTransPtr->Local, sizeof( int16_t ), 1, fp );
 #ifdef DEBUG_COMP
 								DebugPrintf("	TRANSLATION	:%f:%f: %f, %f, %f\n", TransStart, ( TransStart + TransDuration ),
 												AniTransPtr->Trans.x, AniTransPtr->Trans.y, AniTransPtr->Trans.z ); 
@@ -496,14 +497,14 @@ FILE * LoadCompObjChildren( FILE * fp, COMP_OBJ * Comp, int16_t NumComp,
 							if( TransPtr[ Count ].Data != NULL )
 							{
 								AniRotPtr = (ANI_ROTATE *) TransPtr[ Count ].Data;
-								fread( &AniRotPtr->Axis.x, sizeof( float ), 1, fp );
-								fread( &AniRotPtr->Axis.y, sizeof( float ), 1, fp );
-								fread( &AniRotPtr->Axis.z, sizeof( float ), 1, fp );
-								fread( &AniRotPtr->Origin.x, sizeof( float ), 1, fp );
-								fread( &AniRotPtr->Origin.y, sizeof( float ), 1, fp );
-								fread( &AniRotPtr->Origin.z, sizeof( float ), 1, fp );
-								fread( &AniRotPtr->Angle, sizeof( float ), 1, fp );
-								fread( &AniRotPtr->Local, sizeof( int16_t ), 1, fp );
+								fread_le( &AniRotPtr->Axis.x, sizeof( float ), 1, fp );
+								fread_le( &AniRotPtr->Axis.y, sizeof( float ), 1, fp );
+								fread_le( &AniRotPtr->Axis.z, sizeof( float ), 1, fp );
+								fread_le( &AniRotPtr->Origin.x, sizeof( float ), 1, fp );
+								fread_le( &AniRotPtr->Origin.y, sizeof( float ), 1, fp );
+								fread_le( &AniRotPtr->Origin.z, sizeof( float ), 1, fp );
+								fread_le( &AniRotPtr->Angle, sizeof( float ), 1, fp );
+								fread_le( &AniRotPtr->Local, sizeof( int16_t ), 1, fp );
 								AniRotPtr->Angle = D2R( AniRotPtr->Angle );
 
 								AniRotPtr->Origin.x = -AniRotPtr->Origin.x;
@@ -548,18 +549,18 @@ FILE * LoadCompObjChildren( FILE * fp, COMP_OBJ * Comp, int16_t NumComp,
 							if( TransPtr[ Count ].Data != NULL )
 							{
 								AniPropPtr = (ANI_PROPERTY *) TransPtr[ Count ].Data;
-								fread( &AniPropPtr->Type, sizeof( int16_t ), 1, fp );
+								fread_le( &AniPropPtr->Type, sizeof( int16_t ), 1, fp );
 
 								switch( AniPropPtr->Type )
 								{
 									case PROPTYPE_State:
-										fread( &AniPropPtr->Value, sizeof( int16_t ), 1, fp );
+										fread_le( &AniPropPtr->Value, sizeof( int16_t ), 1, fp );
 										break;
 									case PROPTYPE_SFX:
 										i = 0;
 										do
 										{
-											fread( &SFXFilename[ i ], sizeof( int8_t ), 1, fp );
+											fread_le( &SFXFilename[ i ], sizeof( int8_t ), 1, fp );
 											i++;
 										}
 										while( SFXFilename[ ( i - 1 ) ] != 0 );
@@ -568,12 +569,12 @@ FILE * LoadCompObjChildren( FILE * fp, COMP_OBJ * Comp, int16_t NumComp,
 										break;
 
 									case PROPTYPE_Unknown:
-										fread( &AniPropPtr->Value, sizeof( int16_t ), 1, fp );
+										fread_le( &AniPropPtr->Value, sizeof( int16_t ), 1, fp );
 										break;
 
 									default:
 										Msg( "Unknown AnimProperty Type %hd\n", AniPropPtr->Type );
-										fread( &AniPropPtr->Value, sizeof( int16_t ), 1, fp );
+										fread_le( &AniPropPtr->Value, sizeof( int16_t ), 1, fp );
 										break;
 								}
 
@@ -637,7 +638,7 @@ FILE * LoadCompObjChildren( FILE * fp, COMP_OBJ * Comp, int16_t NumComp,
 			Comp->Trans = NULL;
 		}
 		
-		fread( &NumColZones, sizeof( int16_t ), 1, fp );
+		fread_le( &NumColZones, sizeof( int16_t ), 1, fp );
 
 		if( NumColZones )
 		{
@@ -647,22 +648,22 @@ FILE * LoadCompObjChildren( FILE * fp, COMP_OBJ * Comp, int16_t NumComp,
 			{
 				for( Zone = 0; Zone < NumColZones; Zone++ )
 				{
-					fread( &ColZoneType, sizeof( int16_t ), 1, fp );			// 0-sphere 1-Box 2-Convex Shape
-					fread( &ColZoneSensitive, sizeof( int16_t ), 1, fp );		// 0-Do anything 1-Activate door
-					fread( &ColZoneDamage, sizeof( float ), 1, fp );		// Damage ??
+					fread_le( &ColZoneType, sizeof( int16_t ), 1, fp );			// 0-sphere 1-Box 2-Convex Shape
+					fread_le( &ColZoneSensitive, sizeof( int16_t ), 1, fp );		// 0-Do anything 1-Activate door
+					fread_le( &ColZoneDamage, sizeof( float ), 1, fp );		// Damage ??
 					ColZoneDamage /= ANIM_SECOND;
 
 					ZonesPtr[ Zone ].Type = ColZoneType;
 					ZonesPtr[ Zone ].Sensitive = ColZoneSensitive;
 					ZonesPtr[ Zone ].Damage = ColZoneDamage;
 	
-					fread( &BoxCenter.x, sizeof( float ), 1, fp );
-					fread( &BoxCenter.y, sizeof( float ), 1, fp );
-					fread( &BoxCenter.z, sizeof( float ), 1, fp );
+					fread_le( &BoxCenter.x, sizeof( float ), 1, fp );
+					fread_le( &BoxCenter.y, sizeof( float ), 1, fp );
+					fread_le( &BoxCenter.z, sizeof( float ), 1, fp );
 					
-					fread( &BoxHalfSize.x, sizeof( float ), 1, fp );
-					fread( &BoxHalfSize.y, sizeof( float ), 1, fp );
-					fread( &BoxHalfSize.z, sizeof( float ), 1, fp );
+					fread_le( &BoxHalfSize.x, sizeof( float ), 1, fp );
+					fread_le( &BoxHalfSize.y, sizeof( float ), 1, fp );
+					fread_le( &BoxHalfSize.z, sizeof( float ), 1, fp );
 	
 					switch( ColZoneType )
 					{
@@ -691,7 +692,7 @@ FILE * LoadCompObjChildren( FILE * fp, COMP_OBJ * Comp, int16_t NumComp,
 								AniZoneBoxPtr->Center = BoxCenter;
 								AniZoneBoxPtr->HalfSize = BoxHalfSize;
 	
-								fread( &NumSides, sizeof( int16_t ), 1, fp );
+								fread_le( &NumSides, sizeof( int16_t ), 1, fp );
 	
 								AniZoneBoxPtr->NumSides = NumSides;
 								AniZoneBoxPtr->Sides = malloc( sizeof( ZONESIDE ) * NumSides );
@@ -702,12 +703,12 @@ FILE * LoadCompObjChildren( FILE * fp, COMP_OBJ * Comp, int16_t NumComp,
 	
 									for( Side = 0; Side < NumSides; Side++ )
 									{
-										fread( &SidesPtr->Normal.x, sizeof( float ), 1, fp );
-										fread( &SidesPtr->Normal.y, sizeof( float ), 1, fp );
-										fread( &SidesPtr->Normal.z, sizeof( float ), 1, fp );
-										fread( &SidesPtr->PlaneOffset, sizeof( float ), 1, fp );
-										fread( &SidesPtr->Sensitive, sizeof( int16_t ), 1, fp );
-										fread( &SidesPtr->Damage, sizeof( float ), 1, fp );
+										fread_le( &SidesPtr->Normal.x, sizeof( float ), 1, fp );
+										fread_le( &SidesPtr->Normal.y, sizeof( float ), 1, fp );
+										fread_le( &SidesPtr->Normal.z, sizeof( float ), 1, fp );
+										fread_le( &SidesPtr->PlaneOffset, sizeof( float ), 1, fp );
+										fread_le( &SidesPtr->Sensitive, sizeof( int16_t ), 1, fp );
+										fread_le( &SidesPtr->Damage, sizeof( float ), 1, fp );
 										SidesPtr->Damage /= ANIM_SECOND;
 										SidesPtr++;
 									}
@@ -734,7 +735,7 @@ FILE * LoadCompObjChildren( FILE * fp, COMP_OBJ * Comp, int16_t NumComp,
 								AniZonePolyPtr->Center = BoxCenter;
 								AniZonePolyPtr->HalfSize = BoxHalfSize;
 	
-								fread( &NumSides, sizeof( int16_t ), 1, fp );
+								fread_le( &NumSides, sizeof( int16_t ), 1, fp );
 	
 								AniZonePolyPtr->NumSides = NumSides;
 								AniZonePolyPtr->Sides = malloc( sizeof( ZONESIDE ) * NumSides );
@@ -745,12 +746,12 @@ FILE * LoadCompObjChildren( FILE * fp, COMP_OBJ * Comp, int16_t NumComp,
 	
 									for( Side = 0; Side < NumSides; Side++ )
 									{
-										fread( &SidesPtr->Normal.x, sizeof( float ), 1, fp );
-										fread( &SidesPtr->Normal.y, sizeof( float ), 1, fp );
-										fread( &SidesPtr->Normal.z, sizeof( float ), 1, fp );
-										fread( &SidesPtr->PlaneOffset, sizeof( float ), 1, fp );
-										fread( &SidesPtr->Sensitive, sizeof( int16_t ), 1, fp );
-										fread( &SidesPtr->Damage, sizeof( float ), 1, fp );
+										fread_le( &SidesPtr->Normal.x, sizeof( float ), 1, fp );
+										fread_le( &SidesPtr->Normal.y, sizeof( float ), 1, fp );
+										fread_le( &SidesPtr->Normal.z, sizeof( float ), 1, fp );
+										fread_le( &SidesPtr->PlaneOffset, sizeof( float ), 1, fp );
+										fread_le( &SidesPtr->Sensitive, sizeof( int16_t ), 1, fp );
+										fread_le( &SidesPtr->Damage, sizeof( float ), 1, fp );
 										SidesPtr->Damage /= ANIM_SECOND;
 										SidesPtr++;
 									}
@@ -785,7 +786,7 @@ FILE * LoadCompObjChildren( FILE * fp, COMP_OBJ * Comp, int16_t NumComp,
 			Comp->ColZones = NULL;
 		}
 
-		fread( &Comp->NumChildren, sizeof( int16_t ), 1, fp );
+		fread_le( &Comp->NumChildren, sizeof( int16_t ), 1, fp );
 	
 		if( Comp->NumChildren )
 		{

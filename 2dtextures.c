@@ -19,6 +19,7 @@
 #include	"triggers.h"
 #include	"pickups.h"
 #include	"restart.h"
+#include "lendian.h"
 
 /*===================================================================
 	External variables
@@ -273,7 +274,8 @@ FRAME_INFO * Load_Off_File( int8_t * Filename, bool Scale, int LoadTPages, int16
 			return( NULL );
 		}
 																			
-		Off_Buffer = malloc( File_Size );									// Allocate memory to load file into
+		// Twice the size: the boxes are copied to the second half, where their floats are aligned.
+		Off_Buffer = malloc( File_Size * 2 + 8 );									// Allocate memory to load file into
 		if( Off_Buffer == NULL )
 		{
 			free( Frm_Info );
@@ -290,7 +292,7 @@ FRAME_INFO * Load_Off_File( int8_t * Filename, bool Scale, int LoadTPages, int16
 																			
 		Short_Ptr = (int16_t *) Off_Buffer;									
 																			
-		Num_TPages = *Short_Ptr++;											// Number of possible new texture pages
+		Num_TPages = LE( *Short_Ptr++ );											// Number of possible new texture pages
 
 		Char_Ptr = (int8_t *) Short_Ptr;
 
@@ -320,16 +322,28 @@ FRAME_INFO * Load_Off_File( int8_t * Filename, bool Scale, int LoadTPages, int16
 		Frm_Info->sys_tpage_index = -1;
 
 		Short_Ptr = (int16_t *) Char_Ptr;
-		Num_Boxes = *Short_Ptr++;											// Number of Boxes
+		Num_Boxes = LE( *Short_Ptr++ );											// Number of Boxes
 		Box_Info = (BOX_INFO *) Short_Ptr;
 
 		Short_Ptr = (int16_t *) ( Box_Info + Num_Boxes );
-		Num_Frames = *Short_Ptr++;											// Number of Frames
+		Num_Frames = LE( *Short_Ptr++ );											// Number of Frames
 		Bit_Info = (BIT_INFO *) Short_Ptr;
 
 		Short_Ptr = (int16_t *) ( Bit_Info + Num_Frames );
-		Num_Offs = *Short_Ptr++;											// Number of Offsets
+		Num_Offs = LE( *Short_Ptr++ );											// Number of Offsets
 		Off_Info = (OFF_INFO *) Short_Ptr;
+		{
+			BOX_INFO * Boxes = (BOX_INFO *) ( Off_Buffer + ( ( File_Size + 7 ) & ~3 ) );
+			for( Count = 0; Count < Num_Boxes; Count++ )
+			{
+				LE16_COPY( &Boxes[ Count ].tpage, &Box_Info[ Count ].tpage, 2 );
+				LE32_COPY( &Boxes[ Count ].u1, &Box_Info[ Count ].u1, 4 * sizeof( float ) );
+				LE16_COPY( &Boxes[ Count ].xsize, &Box_Info[ Count ].xsize, 2 * sizeof( int16_t ) );
+			}
+			Box_Info = Boxes;
+			LE16_ARRAY( Bit_Info, Num_Frames * sizeof( BIT_INFO ) / 2 );
+			LE16_ARRAY( Off_Info, Num_Offs * sizeof( OFF_INFO ) / 2 );
+		}
 
 		for( Count = 0; Count < Num_Boxes; Count++ )
 		{

@@ -40,6 +40,7 @@
 #include "goal.h"
 #include "local.h"
 #include "util.h"
+#include "lendian.h"
 
 #ifdef OPT_ON
 #pragma optimize( "gty", on )
@@ -3417,10 +3418,10 @@ bool LoadPickupsPositions( void )
   {
 
     /* read in the magic number */
-    fread( &MagicNumber, sizeof( u_int32_t ), 1, fp );
+    fread_le( &MagicNumber, sizeof( u_int32_t ), 1, fp );
 
     /* read in the pic version number */
-    fread( &VersionNumber, sizeof( u_int32_t ), 1, fp );
+    fread_le( &VersionNumber, sizeof( u_int32_t ), 1, fp );
 
     /* fail if the magic/version numbers are not proper */
     if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != PIC_VERSION_NUMBER  ) )
@@ -3431,7 +3432,7 @@ bool LoadPickupsPositions( void )
     }
 
     /* read in the number of regen points contained in the file */
-    fread( &NumRegenPoints, sizeof( int16_t ), 1, fp );
+    fread_le( &NumRegenPoints, sizeof( int16_t ), 1, fp );
 
     /* if global RegenPoints list of regen points IS set */
     if( RegenPoints != NULL )
@@ -3468,16 +3469,16 @@ bool LoadPickupsPositions( void )
         RegenPoints[ Count ].Wait = 0.0F;
     
         /* extract each field for the regen point */
-        fread( &RegenPoints[ Count ].GenType,  sizeof( u_int16_t ), 1, fp );
-        fread( &RegenPoints[ Count ].RegenType,  sizeof( u_int16_t ), 1, fp );
-        fread( &RegenPoints[ Count ].GenDelay,   sizeof( float ),  1, fp );
-        fread( &RegenPoints[ Count ].Lifespan,   sizeof( float ),  1, fp );
-        fread( &RegenPoints[ Count ].Pos.x,    sizeof( float ),  1, fp );
-        fread( &RegenPoints[ Count ].Pos.y,    sizeof( float ),  1, fp );
-        fread( &RegenPoints[ Count ].Pos.z,    sizeof( float ),  1, fp );
-        fread( &RegenPoints[ Count ].Group,    sizeof( u_int16_t ), 1, fp );
-        fread( &RegenPoints[ Count ].Type,     sizeof( u_int16_t ), 1, fp );
-        fread( &RegenPoints[ Count ].TriggerMod, sizeof( u_int16_t ), 1, fp );
+        fread_le( &RegenPoints[ Count ].GenType,  sizeof( u_int16_t ), 1, fp );
+        fread_le( &RegenPoints[ Count ].RegenType,  sizeof( u_int16_t ), 1, fp );
+        fread_le( &RegenPoints[ Count ].GenDelay,   sizeof( float ),  1, fp );
+        fread_le( &RegenPoints[ Count ].Lifespan,   sizeof( float ),  1, fp );
+        fread_le( &RegenPoints[ Count ].Pos.x,    sizeof( float ),  1, fp );
+        fread_le( &RegenPoints[ Count ].Pos.y,    sizeof( float ),  1, fp );
+        fread_le( &RegenPoints[ Count ].Pos.z,    sizeof( float ),  1, fp );
+        fread_le( &RegenPoints[ Count ].Group,    sizeof( u_int16_t ), 1, fp );
+        fread_le( &RegenPoints[ Count ].Type,     sizeof( u_int16_t ), 1, fp );
+        fread_le( &RegenPoints[ Count ].TriggerMod, sizeof( u_int16_t ), 1, fp );
 
         /* if pickup is not valid */
         if(

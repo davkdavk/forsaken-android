@@ -393,8 +393,8 @@ extern  BYTE          GameStatus[]; // Game Status for every Ship...
 extern  BYTE          OverallGameStatus;      // what the host says he is doing...
 //extern  LPDIRECT3DEXECUTEBUFFER Skin_Execs[ MAXGROUPS ];
 //extern  LPDIRECT3DEXECUTEBUFFER Portal_Execs[ MAXGROUPS ];
-extern RENDEROBJECT Skin_Execs[ MAXGROUPS ];
-extern RENDEROBJECT	Portal_Execs[ MAXGROUPS ];
+extern LEVELRENDEROBJECT Skin_Execs[ MAXGROUPS ];
+extern LEVELRENDEROBJECT	Portal_Execs[ MAXGROUPS ];
 extern  float PyroliteAmmo;
 extern  float SussGunAmmo;
 extern  float GeneralAmmo;

@@ -53,6 +53,7 @@ num_zones : u_int16_t
 #include "primary.h"
 #include "secondary.h"
 #include "util.h"
+#include "lendian.h"
 
 
 /*===================================================================
@@ -131,8 +132,8 @@ bool TriggerAreaload( char * Filename )
 	if( Read_Size != File_Size ) return false;
 
 	u_int32_tpnt = (u_int32_t *) Buffer;
-	MagicNumber = *u_int32_tpnt++;
-	VersionNumber = *u_int32_tpnt++;
+	MagicNumber = LE( *u_int32_tpnt++ );
+	VersionNumber = LE( *u_int32_tpnt++ );
 	Buffer = (char *) u_int32_tpnt;
 
 	if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != ZON_VERSION_NUMBER  ) )
@@ -142,7 +143,7 @@ bool TriggerAreaload( char * Filename )
 	}
 
 	u_int16_tpnt = (u_int16_t *) Buffer;
-	NumZones = *u_int16_tpnt++;
+	NumZones = LE( *u_int16_tpnt++ );
 	Buffer = (char*) u_int16_tpnt;
 	Zones = (TRIGGER_AREA*) calloc( NumZones , sizeof(TRIGGER_AREA) );	
 	AreaPnt = Zones;
@@ -150,10 +151,10 @@ bool TriggerAreaload( char * Filename )
 	for( i = 0 ; i < NumZones ; i++ )
 	{
 		u_int16_tpnt = (u_int16_t *) Buffer;
-		AreaPnt->group = *u_int16_tpnt++;
-		AreaPnt->generation_type = *u_int16_tpnt++;
+		AreaPnt->group = LE( *u_int16_tpnt++ );
+		AreaPnt->generation_type = LE( *u_int16_tpnt++ );
 		floatpnt = (float * ) u_int16_tpnt;
-		AreaPnt->generation_delay = *floatpnt++;
+		AreaPnt->generation_delay = LE( *floatpnt++ );
 		u_int16_tpnt = (u_int16_t *) floatpnt;
 
 		if( AreaPnt->generation_type != TRIGGER_AREA_GENTYPE_Initialised )
@@ -163,23 +164,23 @@ bool TriggerAreaload( char * Filename )
 			AreaPnt->state = TRIGGER_AREA_STATE_On;
 		}
 
-		AreaPnt->type = *u_int16_tpnt++;
+		AreaPnt->type = LE( *u_int16_tpnt++ );
 
 		floatpnt = (float * ) u_int16_tpnt;
 
-		AreaPnt->pos.x = *floatpnt++;
-		AreaPnt->pos.y = *floatpnt++;
-		AreaPnt->pos.z = *floatpnt++;
-		AreaPnt->half_size.x = *floatpnt++;
-		AreaPnt->half_size.y = *floatpnt++;
-		AreaPnt->half_size.z = *floatpnt++;
+		AreaPnt->pos.x = LE( *floatpnt++ );
+		AreaPnt->pos.y = LE( *floatpnt++ );
+		AreaPnt->pos.z = LE( *floatpnt++ );
+		AreaPnt->half_size.x = LE( *floatpnt++ );
+		AreaPnt->half_size.y = LE( *floatpnt++ );
+		AreaPnt->half_size.z = LE( *floatpnt++ );
 
 		Buffer = (char*) floatpnt;
 		if( AreaPnt->type != ZONE_Sphere )
 		{
 			// convex hull...
 			u_int16_tpnt = (u_int16_t*) Buffer;
-			AreaPnt->num_sides = *u_int16_tpnt++;
+			AreaPnt->num_sides = LE( *u_int16_tpnt++ );
 			Buffer = (char*) u_int16_tpnt;
 			AreaPnt->Zone = (TRIGGER_ZONE*) malloc( AreaPnt->num_sides * sizeof( TRIGGER_ZONE ) );
 			ZonePnt = AreaPnt->Zone;
@@ -188,31 +189,31 @@ bool TriggerAreaload( char * Filename )
 			
 			for( j = 0 ; j < AreaPnt->num_sides ; j++ )
 			{
-				ZonePnt->normal.x = *floatpnt++;
-				ZonePnt->normal.y = *floatpnt++;
-				ZonePnt->normal.z = *floatpnt++;
-				ZonePnt->offset   = *floatpnt++;
+				ZonePnt->normal.x = LE( *floatpnt++ );
+				ZonePnt->normal.y = LE( *floatpnt++ );
+				ZonePnt->normal.z = LE( *floatpnt++ );
+				ZonePnt->offset   = LE( *floatpnt++ );
 				ZonePnt++;
 			}
 			Buffer = (char*) floatpnt;
 		}
 		u_int16_tpnt = (u_int16_t *) Buffer;
 
-		AreaPnt->when_player_isin = *u_int16_tpnt++;
-		AreaPnt->when_player_enters = *u_int16_tpnt++;
-		AreaPnt->when_player_exits = *u_int16_tpnt++;
-		AreaPnt->when_player_shoots = *u_int16_tpnt++;
+		AreaPnt->when_player_isin = LE( *u_int16_tpnt++ );
+		AreaPnt->when_player_enters = LE( *u_int16_tpnt++ );
+		AreaPnt->when_player_exits = LE( *u_int16_tpnt++ );
+		AreaPnt->when_player_shoots = LE( *u_int16_tpnt++ );
 		int16_tpnt = (int16_t *) u_int16_tpnt;
-		AreaPnt->player_primary = *int16_tpnt++;
-		AreaPnt->player_secondary = *int16_tpnt++;
+		AreaPnt->player_primary = LE( *int16_tpnt++ );
+		AreaPnt->player_secondary = LE( *int16_tpnt++ );
 		u_int16_tpnt = (u_int16_t *) int16_tpnt;
-		AreaPnt->when_enemy_isin = *u_int16_tpnt++;
-		AreaPnt->when_enemy_enters = *u_int16_tpnt++;
-		AreaPnt->when_enemy_exits = *u_int16_tpnt++;
-		AreaPnt->when_enemy_shoots = *u_int16_tpnt++;
+		AreaPnt->when_enemy_isin = LE( *u_int16_tpnt++ );
+		AreaPnt->when_enemy_enters = LE( *u_int16_tpnt++ );
+		AreaPnt->when_enemy_exits = LE( *u_int16_tpnt++ );
+		AreaPnt->when_enemy_shoots = LE( *u_int16_tpnt++ );
 		int16_tpnt = (int16_t *) u_int16_tpnt;
-		AreaPnt->enemy_primary = *int16_tpnt++;
-		AreaPnt->enemy_secondary = *int16_tpnt++;
+		AreaPnt->enemy_primary = LE( *int16_tpnt++ );
+		AreaPnt->enemy_secondary = LE( *int16_tpnt++ );
 		Buffer = (char*) int16_tpnt;
 
 		AreaPnt++;

@@ -15,6 +15,7 @@
 #include "camera.h"
 
 #include "util.h"
+#include "lendian.h"
 
 #define	CAM_VERSION_NUMBER 1
 
@@ -83,8 +84,8 @@ bool Cameraload( char * Filename )
 		return false;
 	}
 	u_int32Pnt = (u_int32_t *) Buffer;
-	MagicNumber = *u_int32Pnt++;
-	VersionNumber = *u_int32Pnt++;
+	MagicNumber = LE( *u_int32Pnt++ );
+	VersionNumber = LE( *u_int32Pnt++ );
 	Buffer = (char *) u_int32Pnt;
 
 	if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != CAM_VERSION_NUMBER  ) )
@@ -94,7 +95,7 @@ bool Cameraload( char * Filename )
 	}
 
 	int32Pnt = (int32_t*) Buffer;
-	NumOfCams = *int32Pnt++;
+	NumOfCams = LE( *int32Pnt++ );
  	RemoteCameras = (REMOTECAMERA*) calloc( NumOfCams, sizeof(REMOTECAMERA) );
  	CamPnt = RemoteCameras;
 	if( !CamPnt )
@@ -109,18 +110,18 @@ bool Cameraload( char * Filename )
 		CamPnt->enable = false;
 
 		int16Pnt = (int16_t*) Buffer;
-		CamPnt->Group = *int16Pnt++;
+		CamPnt->Group = LE( *int16Pnt++ );
 		FloatPnt = (float*) int16Pnt;
 		
-		CamPnt->Pos.x = *FloatPnt++;
-		CamPnt->Pos.y = *FloatPnt++;
-		CamPnt->Pos.z = *FloatPnt++;
-		CamPnt->Dir.x = *FloatPnt++;
-		CamPnt->Dir.y = *FloatPnt++;
-		CamPnt->Dir.z = *FloatPnt++;
-		CamPnt->Up.x = *FloatPnt++;
-		CamPnt->Up.y = *FloatPnt++;
-		CamPnt->Up.z = *FloatPnt++;
+		CamPnt->Pos.x = LE( *FloatPnt++ );
+		CamPnt->Pos.y = LE( *FloatPnt++ );
+		CamPnt->Pos.z = LE( *FloatPnt++ );
+		CamPnt->Dir.x = LE( *FloatPnt++ );
+		CamPnt->Dir.y = LE( *FloatPnt++ );
+		CamPnt->Dir.z = LE( *FloatPnt++ );
+		CamPnt->Up.x = LE( *FloatPnt++ );
+		CamPnt->Up.y = LE( *FloatPnt++ );
+		CamPnt->Up.z = LE( *FloatPnt++ );
 		Buffer = (char*) FloatPnt;
 		Tempv.x = CamPnt->Pos.x + CamPnt->Dir.x;
 		Tempv.y = CamPnt->Pos.y + CamPnt->Dir.y;

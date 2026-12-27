@@ -85,7 +85,7 @@ static int pushentity(lua_State *L, u_int16_t type, u_int16_t index)
 #define FIELDPTR(f, type) do {         \
 	if (!strcmp(name, #f))             \
 	{                                  \
-		lua_push ## type(L, &bullet->f); \
+		lua_push ## type(L, (void*) &bullet->f); \
 		return 1;                      \
 	}                                  \
 } while (0)

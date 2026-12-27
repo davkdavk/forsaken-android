@@ -1,0 +1,312 @@
+// Wii Remote with Nunchuk, Classic Controller and GameCube pad.
+//
+// Menus get the keys that a keyboard would send. The ship gets an INPUT_INTENT.
+
+#include "main.h"
+#include "input.h"
+#include "input_intent.h"
+#include "title.h"
+#include "util.h"
+#include "wii.h"
+
+#include <gccore.h>
+#include <math.h>
+#include <stdio.h>
+#include <wiiuse/wpad.h>
+
+JOYSTICKINFO JoystickInfo[MAX_JOYSTICKS];
+int Num_Joysticks = 0;
+
+extern bool quitting;
+extern void CleanUpAndPostQuit( void );
+
+enum { NAV_UP, NAV_DOWN, NAV_LEFT, NAV_RIGHT, NAV_COUNT };
+
+typedef struct
+{
+	INPUT_INTENT ship;
+	bool nav[NAV_COUNT];
+	bool accept, back, menu;
+	bool next_primary, prev_primary, next_secondary, prev_secondary;
+} pads_t;
+
+static pads_t now, before;
+
+// Tests can press buttons through sd:/forsaken/input_test.txt: one letter each half second.
+// u d l r a b m: menus; F forward, L R U D turn, 1 2 fire, . nothing.
+static char script[1024];
+static size_t script_at;
+static int script_wait;
+
+static u8 key_states[SDLK_LAST];
+Uint8 *SDL_GetKeyState( int *count )
+{
+	if( count )
+		*count = SDLK_LAST;
+	return key_states;
+}
+SDLMod SDL_GetModState( void ) { return KMOD_NONE; }
+int SDL_EnableUNICODE( int on ) { return 0; }
+
+const char *SDL_GetKeyName( int key )
+{
+	static char name[8];
+	switch( key )
+	{
+	case SDLK_RETURN: return "return";
+	case SDLK_ESCAPE: return "escape";
+	case SDLK_SPACE: return "space";
+	case SDLK_UP: return "up";
+	case SDLK_DOWN: return "down";
+	case SDLK_LEFT: return "left";
+	case SDLK_RIGHT: return "right";
+	}
+	if( key > 32 && key < 127 )
+		sprintf( name, "%c", key );
+	else
+		sprintf( name, "key%d", key );
+	return name;
+}
+
+static float axis( float v )
+{
+	const float dead = 0.15f, a = fabsf( v );
+	float out;
+	if( a <= dead )
+		return 0.0f;
+	out = (a - dead) / (1.0f - dead);
+	if( out > 1.0f )
+		out = 1.0f;
+	// Fine near the middle, full at the edge.
+	out = out * (0.4f + 0.6f * out);
+	return v < 0.0f ? -out : out;
+}
+
+static float stick( const joystick_t *j, bool vertical )
+{
+	const float a = j->ang * (float) M_PI / 180.0f;
+	const float v = j->mag * (vertical ? cosf( a ) : sinf( a ));
+	return v == v ? axis( v ) : 0.0f;
+}
+
+static void add( float *to, float v )
+{
+	*to += v;
+	if( *to > 1.0f ) *to = 1.0f;
+	if( *to < -1.0f ) *to = -1.0f;
+}
+
+static void read_remote( void )
+{
+	struct expansion_t ext;
+	u32 type, held;
+	if( WPAD_Probe( 0, &type ) != WPAD_ERR_NONE )
+		return;
+	held = WPAD_ButtonsHeld( 0 );
+	WPAD_Expansion( 0, &ext );
+	if( ext.type == WPAD_EXP_CLASSIC )
+	{
+		add( &now.ship.right, stick( &ext.classic.ljs, false ) );
+		add( &now.ship.up, stick( &ext.classic.ljs, true ) );
+		add( &now.ship.yaw, stick( &ext.classic.rjs, false ) );
+		add( &now.ship.pitch, stick( &ext.classic.rjs, true ) );
+		if( held & WPAD_CLASSIC_BUTTON_FULL_R ) add( &now.ship.forward, 1.0f );
+		if( held & WPAD_CLASSIC_BUTTON_FULL_L ) add( &now.ship.forward, -1.0f );
+		if( held & WPAD_CLASSIC_BUTTON_ZL ) add( &now.ship.roll, 1.0f );
+		if( held & WPAD_CLASSIC_BUTTON_ZR ) add( &now.ship.roll, -1.0f );
+		now.ship.fire_primary |= (held & WPAD_CLASSIC_BUTTON_A) != 0;
+		now.ship.fire_secondary |= (held & WPAD_CLASSIC_BUTTON_B) != 0;
+		now.ship.fire_mine |= (held & WPAD_CLASSIC_BUTTON_Y) != 0;
+		now.ship.turbo |= (held & WPAD_CLASSIC_BUTTON_X) != 0;
+		now.next_primary |= (held & WPAD_CLASSIC_BUTTON_RIGHT) != 0;
+		now.prev_primary |= (held & WPAD_CLASSIC_BUTTON_LEFT) != 0;
+		now.next_secondary |= (held & WPAD_CLASSIC_BUTTON_DOWN) != 0;
+		now.prev_secondary |= (held & WPAD_CLASSIC_BUTTON_UP) != 0;
+		now.nav[NAV_UP] |= (held & WPAD_CLASSIC_BUTTON_UP) || stick( &ext.classic.ljs, true ) > 0.4f;
+		now.nav[NAV_DOWN] |= (held & WPAD_CLASSIC_BUTTON_DOWN) || stick( &ext.classic.ljs, true ) < -0.4f;
+		now.nav[NAV_LEFT] |= (held & WPAD_CLASSIC_BUTTON_LEFT) || stick( &ext.classic.ljs, false ) < -0.4f;
+		now.nav[NAV_RIGHT] |= (held & WPAD_CLASSIC_BUTTON_RIGHT) || stick( &ext.classic.ljs, false ) > 0.4f;
+		now.accept |= (held & WPAD_CLASSIC_BUTTON_A) != 0;
+		now.back |= (held & WPAD_CLASSIC_BUTTON_B) != 0;
+		now.menu |= (held & (WPAD_CLASSIC_BUTTON_PLUS | WPAD_CLASSIC_BUTTON_HOME)) != 0;
+		return;
+	}
+	if( ext.type == WPAD_EXP_NUNCHUK )
+	{
+		const float x = stick( &ext.nunchuk.js, false ), y = stick( &ext.nunchuk.js, true );
+		add( &now.ship.yaw, x );
+		add( &now.ship.pitch, y );
+		if( held & WPAD_NUNCHUK_BUTTON_Z ) add( &now.ship.forward, 1.0f );
+		if( held & WPAD_NUNCHUK_BUTTON_C ) add( &now.ship.forward, -1.0f );
+		now.nav[NAV_UP] |= y > 0.4f;
+		now.nav[NAV_DOWN] |= y < -0.4f;
+		now.nav[NAV_LEFT] |= x < -0.4f;
+		now.nav[NAV_RIGHT] |= x > 0.4f;
+	}
+	if( held & WPAD_BUTTON_RIGHT ) add( &now.ship.right, 1.0f );
+	if( held & WPAD_BUTTON_LEFT ) add( &now.ship.right, -1.0f );
+	if( held & WPAD_BUTTON_UP ) add( &now.ship.up, 1.0f );
+	if( held & WPAD_BUTTON_DOWN ) add( &now.ship.up, -1.0f );
+	if( held & WPAD_BUTTON_1 ) add( &now.ship.roll, 1.0f );
+	if( held & WPAD_BUTTON_2 ) add( &now.ship.roll, -1.0f );
+	now.ship.fire_primary |= (held & WPAD_BUTTON_A) != 0;
+	now.ship.fire_secondary |= (held & WPAD_BUTTON_B) != 0;
+	now.next_primary |= (held & WPAD_BUTTON_MINUS) != 0;
+	now.nav[NAV_UP] |= (held & WPAD_BUTTON_UP) != 0;
+	now.nav[NAV_DOWN] |= (held & WPAD_BUTTON_DOWN) != 0;
+	now.nav[NAV_LEFT] |= (held & WPAD_BUTTON_LEFT) != 0;
+	now.nav[NAV_RIGHT] |= (held & WPAD_BUTTON_RIGHT) != 0;
+	now.accept |= (held & (WPAD_BUTTON_A | WPAD_BUTTON_2)) != 0;
+	now.back |= (held & (WPAD_BUTTON_B | WPAD_BUTTON_1)) != 0;
+	now.menu |= (held & (WPAD_BUTTON_PLUS | WPAD_BUTTON_HOME)) != 0;
+}
+
+static void read_cube( void )
+{
+	const u32 held = PAD_ButtonsHeld( 0 );
+	const float x = axis( PAD_StickX( 0 ) / 80.0f ), y = axis( PAD_StickY( 0 ) / 80.0f );
+	add( &now.ship.right, x );
+	add( &now.ship.up, y );
+	add( &now.ship.yaw, axis( PAD_SubStickX( 0 ) / 70.0f ) );
+	add( &now.ship.pitch, axis( PAD_SubStickY( 0 ) / 70.0f ) );
+	add( &now.ship.forward, axis( PAD_TriggerR( 0 ) / 200.0f ) - axis( PAD_TriggerL( 0 ) / 200.0f ) );
+	if( held & PAD_BUTTON_X ) add( &now.ship.roll, -1.0f );
+	if( held & PAD_BUTTON_Y ) add( &now.ship.roll, 1.0f );
+	now.ship.fire_primary |= (held & PAD_BUTTON_A) != 0;
+	now.ship.fire_secondary |= (held & PAD_BUTTON_B) != 0;
+	now.ship.turbo |= (held & PAD_TRIGGER_Z) != 0;
+	now.next_primary |= (held & PAD_BUTTON_RIGHT) != 0;
+	now.prev_primary |= (held & PAD_BUTTON_LEFT) != 0;
+	now.next_secondary |= (held & PAD_BUTTON_DOWN) != 0;
+	now.prev_secondary |= (held & PAD_BUTTON_UP) != 0;
+	now.nav[NAV_UP] |= (held & PAD_BUTTON_UP) || y > 0.4f;
+	now.nav[NAV_DOWN] |= (held & PAD_BUTTON_DOWN) || y < -0.4f;
+	now.nav[NAV_LEFT] |= (held & PAD_BUTTON_LEFT) || x < -0.4f;
+	now.nav[NAV_RIGHT] |= (held & PAD_BUTTON_RIGHT) || x > 0.4f;
+	now.accept |= (held & PAD_BUTTON_A) != 0;
+	now.back |= (held & PAD_BUTTON_B) != 0;
+	now.menu |= (held & PAD_BUTTON_START) != 0;
+}
+
+static void read_script( void )
+{
+	char c;
+	if( !script[script_at] )
+		return;
+	if( ++script_wait >= 30 )
+	{
+		script_wait = 0;
+		script_at++;
+	}
+	c = script[script_at];
+	// Taps for the menu, holds for the ship.
+	if( script_wait < 5 )
+	{
+		now.nav[NAV_UP] |= c == 'u';
+		now.nav[NAV_DOWN] |= c == 'd';
+		now.nav[NAV_LEFT] |= c == 'l';
+		now.nav[NAV_RIGHT] |= c == 'r';
+		now.accept |= c == 'a';
+		now.back |= c == 'b';
+		now.menu |= c == 'm';
+	}
+	if( c == 'F' ) add( &now.ship.forward, 1.0f );
+	if( c == 'L' ) add( &now.ship.yaw, -0.6f );
+	if( c == 'R' ) add( &now.ship.yaw, 0.6f );
+	if( c == 'U' ) add( &now.ship.pitch, 0.6f );
+	if( c == 'D' ) add( &now.ship.pitch, -0.6f );
+	if( c == '1' ) now.ship.fire_primary = 1;
+	if( c == '2' ) now.ship.fire_secondary = 1;
+}
+
+static void send( int code )
+{
+	if( input_buffer_count < MAX_INPUT_BUFFER )
+		input_buffer[input_buffer_count++] = code;
+}
+
+void input_buffer_reset( void ) { input_buffer_count = 0; }
+
+int input_buffer_find( int code )
+{
+	int i;
+	for( i = 0; i < input_buffer_count; i++ )
+		if( input_buffer[i] == code )
+			return 1;
+	return 0;
+}
+
+bool handle_events( void )
+{
+	static const int keys[NAV_COUNT] = { SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT };
+	static int held[NAV_COUNT];
+	int i;
+
+	mouse_state.wheel = 0;
+	input_buffer_reset();
+	WPAD_ScanPads();
+	PAD_ScanPads();
+	before = now;
+	memset( &now, 0, sizeof(now) );
+	read_remote();
+	read_cube();
+	read_script();
+
+	for( i = 0; i < NAV_COUNT; i++ )
+	{
+		held[i] = now.nav[i] ? held[i] + 1 : 0;
+		if( CurrentMenu && (held[i] == 1 || (held[i] > 24 && held[i] % 6 == 0)) )
+			send( keys[i] );
+	}
+	if( CurrentMenu && now.accept && !before.accept )
+		send( SDLK_RETURN );
+	if( (now.menu && !before.menu) || (CurrentMenu && now.back && !before.back) )
+		send( SDLK_ESCAPE );
+
+	if( quitting )
+	{
+		quitting = false;
+		CleanUpAndPostQuit();
+	}
+	return true;
+}
+
+void wii_pad_ship( SHIPCONTROL *ctrl )
+{
+	extern float framelag;
+	INPUT_INTENT in = now.ship;
+	in.select_next_primary = now.next_primary && !before.next_primary;
+	in.select_prev_primary = now.prev_primary && !before.prev_primary;
+	in.select_next_secondary = now.next_secondary && !before.next_secondary;
+	in.select_prev_secondary = now.prev_secondary && !before.prev_secondary;
+	in.fire_mine = now.ship.fire_mine && !before.ship.fire_mine;
+	apply_intent( ctrl, &in, framelag );
+}
+
+void input_grab( bool grab ) { input_grabbed = grab; }
+
+mouse_state_t *read_mouse( void )
+{
+	static mouse_state_t still;
+	return &still;
+}
+
+bool joysticks_init( void )
+{
+	FILE *f;
+	WPAD_Init();
+	WPAD_SetDataFormat( 0, WPAD_FMT_BTNS );
+	PAD_Init();
+	ZERO_STACK_MEM( JoystickInfo );
+	f = fopen( "input_test.txt", "r" );
+	if( f )
+	{
+		if( !fgets( script, sizeof(script), f ) )
+			script[0] = 0;
+		script[strcspn( script, "\r\n" )] = 0;
+		fclose( f );
+		DebugPrintf( "input test: %s\n", script );
+	}
+	return true;
+}
+bool joysticks_cleanup( void ) { return true; }

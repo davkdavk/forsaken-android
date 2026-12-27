@@ -28,6 +28,7 @@
 #include "teleport.h"
 #include "screenpolys.h"
 #include "util.h"
+#include "lendian.h"
 
 #undef DEBUG_TRIGGERS
 
@@ -441,7 +442,7 @@ void ProcessEvent( EVENT * Event )
 ===================================================================*/
 void EVENT_PickupGenerate( u_int8_t * Data )
 {
-	InitSlotPickup( (u_int16_t) *Data );
+	InitSlotPickup( *(u_int16_t *) Data & 255 );
 }
 
 /*===================================================================
@@ -451,7 +452,7 @@ void EVENT_PickupGenerate( u_int8_t * Data )
 ===================================================================*/
 void EVENT_EnemyGenerate( u_int8_t * Data )
 {
-	EnableEnemy( (u_int16_t) *Data );
+	EnableEnemy( *(u_int16_t *) Data & 255 );
 }
 
 /*===================================================================
@@ -489,7 +490,7 @@ void EVENT_StopSpotFX( u_int8_t * Data )
 ===================================================================*/
 void EVENT_OpenDoor( u_int8_t * Data )
 {
-	OpenDoor( (u_int16_t) *Data );
+	OpenDoor( *(u_int16_t *) Data & 255 );
 }
 
 /*===================================================================
@@ -499,7 +500,7 @@ void EVENT_OpenDoor( u_int8_t * Data )
 ===================================================================*/
 void EVENT_CloseDoor( u_int8_t * Data )
 {
-	CloseDoor( (u_int16_t) *Data );
+	CloseDoor( *(u_int16_t *) Data & 255 );
 }
 
 /*===================================================================
@@ -509,7 +510,7 @@ void EVENT_CloseDoor( u_int8_t * Data )
 ===================================================================*/
 void EVENT_LockDoor( u_int8_t * Data )
 {
-	LockDoor( (u_int16_t) *Data );
+	LockDoor( *(u_int16_t *) Data & 255 );
 }
 
 /*===================================================================
@@ -519,7 +520,7 @@ void EVENT_LockDoor( u_int8_t * Data )
 ===================================================================*/
 void EVENT_UnlockDoor( u_int8_t * Data )
 {
-	UnlockDoor( (u_int16_t) *Data );
+	UnlockDoor( *(u_int16_t *) Data & 255 );
 }
 
 /*===================================================================
@@ -529,7 +530,7 @@ void EVENT_UnlockDoor( u_int8_t * Data )
 ===================================================================*/
 void EVENT_StartBGOAnim( u_int8_t * Data )
 {
-	StartBGOAnim( (u_int16_t) *Data );
+	StartBGOAnim( *(u_int16_t *) Data & 255 );
 }
 
 /*===================================================================
@@ -539,7 +540,7 @@ void EVENT_StartBGOAnim( u_int8_t * Data )
 ===================================================================*/
 void EVENT_StopBGOAnim( u_int8_t * Data )
 {
-	StopBGOAnim( (u_int16_t) *Data );
+	StopBGOAnim( *(u_int16_t *) Data & 255 );
 }
 /*===================================================================
 	Procedure	:		Start Texture Anim
@@ -733,8 +734,8 @@ bool Triggerload( char * Filename )
 		return false;
 
 	u_int32Pnt = (u_int32_t *) Buffer;
-	MagicNumber = *u_int32Pnt++;
-	VersionNumber = *u_int32Pnt++;
+	MagicNumber = LE( *u_int32Pnt++ );
+	VersionNumber = LE( *u_int32Pnt++ );
 	Buffer = (char *) u_int32Pnt;
 
 	if( ( MagicNumber != MAGIC_NUMBER ) || ( VersionNumber != TRG_VERSION_NUMBER  ) )
@@ -809,12 +810,12 @@ bool Triggerload( char * Filename )
 	}
 	ActiveConditions = NULL;
 
-	NumOfTrigVars = *intpnt++;
-	NumOfTriggers = *intpnt++;
-	NumOfTrigMods = *intpnt++;
+	NumOfTrigVars = LE( *intpnt++ );
+	NumOfTriggers = LE( *intpnt++ );
+	NumOfTrigMods = LE( *intpnt++ );
 	NumOfTrigModQues = NumOfTrigMods * 2; // bodge it and scarper...
-	NumOfEvents = *intpnt++;
-	NumOfConditions = *intpnt++;
+	NumOfEvents = LE( *intpnt++ );
+	NumOfConditions = LE( *intpnt++ );
 	NumOfActiveConditions = 0;
 
 	if ( NumOfTrigVars )
@@ -910,7 +911,7 @@ bool Triggerload( char * Filename )
 		byteptr = (u_int8_t *) intpnt;
 		for ( j = 0; j < (int) sizeof( v->Name ); j++ )
 		{
-			v->Name[ j ] = *byteptr++;
+			v->Name[ j ] = LE( *byteptr++ );
 		}
 
 					if( !(strncasecmp( "secret" , &v->Name[0], 6 ) ) )
@@ -919,9 +920,9 @@ bool Triggerload( char * Filename )
 					}
 
 		intpnt = (int *) byteptr;
-		v->InitState = *intpnt++;
+		v->InitState = LE( *intpnt++ );
 		v->State = v->InitState;
-		v->NumOfTriggers = *intpnt++;
+		v->NumOfTriggers = LE( *intpnt++ );
 		if ( v->NumOfTriggers )
 		{
 			v->Triggers = (TRIGGER **) calloc( v->NumOfTriggers, sizeof( TRIGGER * ) );
@@ -936,7 +937,7 @@ bool Triggerload( char * Filename )
 			v->Triggers = NULL;
 		for ( j = 0; j < v->NumOfTriggers; j++ )
 		{
-			k = *intpnt++;
+			k = LE( *intpnt++ );
 			if ( k >= NumOfTriggers )
 				return false;
 			v->Triggers[ j ] = &Triggers[ k ];
@@ -947,15 +948,15 @@ bool Triggerload( char * Filename )
 	{
 		t = &Triggers[ i ];
 		byteptr = (u_int8_t *) intpnt;
-		t->Type = *byteptr++;
+		t->Type = LE( *byteptr++ );
 		intpnt = (int *) byteptr;
-		j = *intpnt++;
+		j = LE( *intpnt++ );
 		if ( j >= NumOfTrigVars )
 			return false;
 		t->TrigVar = &TrigVars[ j ];
-		t->ActiveState = *intpnt++;
+		t->ActiveState = LE( *intpnt++ );
 		t->Active = 0;
-		t->NumOfConditions = *intpnt++;
+		t->NumOfConditions = LE( *intpnt++ );
 		if ( t->NumOfConditions )
 		{
 			t->Conditions = (CONDITION **) calloc( t->NumOfConditions, sizeof( CONDITION * ) );
@@ -970,7 +971,7 @@ bool Triggerload( char * Filename )
 			t->Conditions = NULL;
 		for ( j = 0; j < t->NumOfConditions; j++ )
 		{
-			k = *intpnt++;
+			k = LE( *intpnt++ );
 			if ( k >= NumOfConditions )
 				return false;
 			t->Conditions[ j ] = &Conditions[ k ];
@@ -980,18 +981,18 @@ bool Triggerload( char * Filename )
 	for ( i = 0; i < NumOfTrigMods; i++ )
 	{
 		m = &TrigMods[ i ];
-		m->Op = *intpnt++;
-		j = *intpnt++;
+		m->Op = LE( *intpnt++ );
+		j = LE( *intpnt++ );
 		if ( j >= NumOfTrigVars )
 			return false;
 		m->TrigVar = &TrigVars[ j ];
-		m->Val = *intpnt++;
+		m->Val = LE( *intpnt++ );
 
 		floatptr = (float*) intpnt;
-		m->Time = *floatptr++ * 60.0F;
+		m->Time = LE( *floatptr++ ) * 60.0F;
 		intpnt = (int*) floatptr;
 				
-		j = *intpnt++;
+		j = LE( *intpnt++ );
 		if ( j >= NumOfTrigMods )
 			return false;
 		m->Next = ( j < 0 ) ? NULL : &TrigMods[ j ];
@@ -1002,18 +1003,19 @@ bool Triggerload( char * Filename )
 	for ( i = 0; i < NumOfEvents; i++ )
 	{
 		e = &Events[ i ];
-		e->Type = *byteptr++;
+		e->Type = LE( *byteptr++ );
 		for ( j = 0; j < MAXDATAPEREVENT; j++ )
 		{
-			e->Data[ j ] = *byteptr++;
+			e->Data[ j ] = LE( *byteptr++ );
 		}
+		LE16_ARRAY( e->Data, MAXDATAPEREVENT / 2 ); // they are all 16 bit numbers
 	}
 
 	intpnt = (int *) byteptr;
 	for ( i = 0; i < NumOfConditions; i++ )
 	{
 		c = &Conditions[ i ];
-		c->NumOfTriggers = *intpnt++;
+		c->NumOfTriggers = LE( *intpnt++ );
 		if ( c->NumOfTriggers )
 		{
 			c->Triggers =  (TRIGGER **) calloc( c->NumOfTriggers, sizeof( TRIGGER * ) );
@@ -1028,12 +1030,12 @@ bool Triggerload( char * Filename )
 			c->Triggers = NULL;
 		for ( j = 0; j < c->NumOfTriggers; j++ )
 		{
-			k = *intpnt++;
+			k = LE( *intpnt++ );
 			if ( k >= NumOfTriggers )
 				return false;
 			c->Triggers[ j ] = &Triggers[ k ];
 		}
-		c->NumOfEvents = *intpnt++;
+		c->NumOfEvents = LE( *intpnt++ );
 		if ( c->NumOfEvents )
 		{
 			c->Events = (EVENT **) calloc( c->NumOfEvents, sizeof( EVENT * ) );
@@ -1048,7 +1050,7 @@ bool Triggerload( char * Filename )
 			c->Events = NULL;
 		for ( j = 0; j < c->NumOfEvents; j++ )
 		{
-			k = *intpnt++;
+			k = LE( *intpnt++ );
 			if ( k > NumOfEvents )
 				return false;
 			c->Events[ j ] = &Events[ k ];

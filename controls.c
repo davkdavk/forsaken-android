@@ -1,5 +1,8 @@
 /* handle keyboard and mouse control */
 
+#ifdef WII
+#include "wii/wii.h"
+#endif
 #include <math.h>
 
 #include "input.h"
@@ -879,6 +882,9 @@ void control_ship( USERCONFIG *conf, SHIPCONTROL *ctrl )
   ctrl->drop_secondary    = key_pressed( &conf->drop_secondary );
   ctrl->drop_shield     = key_pressed( &conf->drop_shield );
   ctrl->drop_ammo       = key_pressed( &conf->drop_ammo );
+#ifdef WII
+  wii_pad_ship( ctrl );
+#endif
 
   ctrl->select_primary = 0;
   for ( j = 0; j < MAX_PRIMARY_WEAPONS; j++ )

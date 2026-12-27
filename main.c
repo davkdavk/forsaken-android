@@ -406,8 +406,8 @@ extern bool InitScene(void);
 extern BYTE MyGameStatus;
 
 #include "mload.h"
-extern RENDEROBJECT Portal_Execs[ MAXGROUPS ];
-extern RENDEROBJECT Skin_Execs[ MAXGROUPS ];
+extern LEVELRENDEROBJECT Portal_Execs[ MAXGROUPS ];
+extern LEVELRENDEROBJECT Skin_Execs[ MAXGROUPS ];
 extern RENDEROBJECT RenderBufs[4];
 
 static bool AppInit( char * lpCmdLine )
@@ -604,6 +604,9 @@ int main( int argc, char* argv[] )
 		strcat( cli, " " );
 		strcat( cli, argv[i] );
 	}
+#ifdef WII
+	strcat( cli, " -Debug" ); // the log goes to debug.log on the card
+#endif
 	DebugPrintf("cli: %s\n",cli);
 
     // Create the window and initialize all objects needed to begin rendering
