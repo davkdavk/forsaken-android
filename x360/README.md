@@ -1,0 +1,34 @@
+# Forsaken on the Xbox 360
+
+A port of ProjectX to the Xbox 360, for consoles that run unsigned programs (RGH or JTAG). 1280x720, single player only.
+
+It is made with [xsdk](https://github.com/xenosworks/xsdk), a free toolkit. Nothing of Microsoft's own kit is used.
+
+## Build
+Build xsdk and its compiler as its docs/GETTING_STARTED.md says, then:
+
+    make -C x360 XSDK=~/xsdk XSDK_TOOLCHAIN=~/xsdk-gcc
+
+This makes `x360/x360_build/default.xex`.
+
+## Game files
+None are in this repository. Convert the folder that holds your own copy's `data`, `scripts` and `configs` (Python 3, Pillow and numpy):
+
+    python3 x360/tools/x360_data.py IN_FOLDER OUT_FOLDER
+
+Put `controls/controls.png` in `data/textures` of the first folder before you do. Then put `default.xex` in the second.
+
+## Run
+Copy the folder to the hard disk or a USB drive and start `default.xex`.
+
+In Xenia, set `allow_game_relative_writes = true` in its config file, or the game cannot save its settings and stops.
+
+## Controls
+The picture is in the game under Controls. It is drawn by `controls/draw_pad.py`; `play()` in `input_x360.c` does what it says, so change both.
+
+## Tests
+- `input_test.txt` beside `default.xex` plays button presses by itself; the letters are explained in `input_x360.c`. `@` visits every level in turn.
+- The log is `default.log` beside `default.xex`. `[TIME]` lines say how long frames took.
+
+## How it fits together
+The files in `wii` that say nothing about the Wii (`shared.c`, `lua`, some headers) are used here too, and so is `lendian.h`: both consoles are big endian and the game's files are not.
