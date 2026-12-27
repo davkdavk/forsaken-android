@@ -107,11 +107,18 @@ static void add( float *to, float v )
 static void read_remote( void )
 {
 	struct expansion_t ext;
+	static int seen = -1;
 	u32 type, held;
 	if( WPAD_Probe( 0, &type ) != WPAD_ERR_NONE )
 		return;
 	held = WPAD_ButtonsHeld( 0 );
 	WPAD_Expansion( 0, &ext );
+	if( ext.type != seen )
+	{
+		seen = ext.type;
+		DebugPrintf( "Remote: extension %d (1 Nunchuk, 2 Classic), stick %d %d, centre %d %d, limits %d-%d %d-%d\n", ext.type, ext.nunchuk.js.pos.x, ext.nunchuk.js.pos.y,
+			ext.nunchuk.js.center.x, ext.nunchuk.js.center.y, ext.nunchuk.js.min.x, ext.nunchuk.js.max.x, ext.nunchuk.js.min.y, ext.nunchuk.js.max.y );
+	}
 	if( ext.type == WPAD_EXP_CLASSIC )
 	{
 		add( &now.ship.right, stick( &ext.classic.ljs, false ) );
@@ -141,36 +148,57 @@ static void read_remote( void )
 	}
 	if( ext.type == WPAD_EXP_NUNCHUK )
 	{
-		const float x = stick( &ext.nunchuk.js, false ), y = stick( &ext.nunchuk.js, true );
+		// The stick is worked out here: some Nunchuks hold wrong limits, and libogc then gives no position.
+		const joystick_t *j = &ext.nunchuk.js;
+		const int cx = j->center.x > 96 && j->center.x < 160 ? j->center.x : 128;
+		const int cy = j->center.y > 96 && j->center.y < 160 ? j->center.y : 128;
+		const bool set = j->pos.x || j->pos.y;	// 0, 0 is before the first report
+		const float x = set ? axis( (j->pos.x - cx) / 90.0f ) : 0.0f, y = set ? axis( (j->pos.y - cy) / 90.0f ) : 0.0f;
+		const bool z = (held & WPAD_NUNCHUK_BUTTON_Z) != 0, c = (held & WPAD_NUNCHUK_BUTTON_C) != 0;
 		add( &now.ship.yaw, x );
 		add( &now.ship.pitch, y );
-		if( (held & WPAD_NUNCHUK_BUTTON_Z) && (held & WPAD_NUNCHUK_BUTTON_C) )
-		{
-			add( &now.ship.forward, 1.0f );
-			now.ship.turbo = 1;
-		}
-		else if( held & WPAD_NUNCHUK_BUTTON_Z ) add( &now.ship.forward, 1.0f );
-		else if( held & WPAD_NUNCHUK_BUTTON_C ) add( &now.ship.forward, -1.0f );
-		now.nav[NAV_UP] |= y > 0.4f;
-		now.nav[NAV_DOWN] |= y < -0.4f;
-		now.nav[NAV_LEFT] |= x < -0.4f;
-		now.nav[NAV_RIGHT] |= x > 0.4f;
+		if( z ) add( &now.ship.forward, 1.0f );
+		else if( c ) add( &now.ship.forward, -1.0f );
+		now.ship.turbo |= z && c;
+		if( held & WPAD_BUTTON_RIGHT ) add( &now.ship.right, 1.0f );
+		if( held & WPAD_BUTTON_LEFT ) add( &now.ship.right, -1.0f );
+		if( held & WPAD_BUTTON_UP ) add( &now.ship.up, 1.0f );
+		if( held & WPAD_BUTTON_DOWN ) add( &now.ship.up, -1.0f );
+		if( (held & WPAD_BUTTON_1) && (held & WPAD_BUTTON_2) ) now.ship.fire_mine = 1;
+		else if( held & WPAD_BUTTON_1 ) add( &now.ship.roll, 1.0f );
+		else if( held & WPAD_BUTTON_2 ) add( &now.ship.roll, -1.0f );
+		now.ship.fire_primary |= (held & WPAD_BUTTON_A) != 0;
+		now.ship.fire_secondary |= (held & WPAD_BUTTON_B) != 0;
+		now.nav[NAV_UP] |= (held & WPAD_BUTTON_UP) || y > 0.4f;
+		now.nav[NAV_DOWN] |= (held & WPAD_BUTTON_DOWN) || y < -0.4f;
+		now.nav[NAV_LEFT] |= (held & WPAD_BUTTON_LEFT) || x < -0.4f;
+		now.nav[NAV_RIGHT] |= (held & WPAD_BUTTON_RIGHT) || x > 0.4f;
 	}
-	if( held & WPAD_BUTTON_RIGHT ) add( &now.ship.right, 1.0f );
-	if( held & WPAD_BUTTON_LEFT ) add( &now.ship.right, -1.0f );
-	if( held & WPAD_BUTTON_UP ) add( &now.ship.up, 1.0f );
-	if( held & WPAD_BUTTON_DOWN ) add( &now.ship.up, -1.0f );
-	if( (held & WPAD_BUTTON_1) && (held & WPAD_BUTTON_2) ) now.ship.fire_mine = 1;
-	else if( held & WPAD_BUTTON_1 ) add( &now.ship.roll, 1.0f );
-	else if( held & WPAD_BUTTON_2 ) add( &now.ship.roll, -1.0f );
-	now.ship.fire_primary |= (held & WPAD_BUTTON_A) != 0;
-	now.ship.fire_secondary |= (held & WPAD_BUTTON_B) != 0;
+	else
+	{
+		// The Remote alone, held sideways with the D-pad under the left thumb.
+		const bool up = (held & WPAD_BUTTON_RIGHT) != 0, down = (held & WPAD_BUTTON_LEFT) != 0;
+		const bool left = (held & WPAD_BUTTON_UP) != 0, right = (held & WPAD_BUTTON_DOWN) != 0;
+		const bool shift = (held & WPAD_BUTTON_A) != 0;
+		// Ease in, so that a tap makes a small turn.
+		static float ease;
+		ease = up || down || left || right ? fminf( 1.0f, ease + 0.08f ) : 0.25f;
+		add( shift ? &now.ship.right : &now.ship.yaw, (right - left) * (shift ? 1.0f : ease) );
+		add( shift ? &now.ship.up : &now.ship.pitch, (up - down) * (shift ? 1.0f : ease) );
+		if( held & WPAD_BUTTON_2 ) add( &now.ship.forward, shift ? -1.0f : 1.0f );
+		if( held & WPAD_BUTTON_1 )
+		{
+			if( shift ) now.ship.fire_mine = 1;
+			else now.ship.fire_primary = 1;
+		}
+		now.ship.fire_secondary |= (held & WPAD_BUTTON_B) != 0;
+		now.nav[NAV_UP] |= up;
+		now.nav[NAV_DOWN] |= down;
+		now.nav[NAV_LEFT] |= left;
+		now.nav[NAV_RIGHT] |= right;
+	}
 	now.next_primary |= (held & WPAD_BUTTON_MINUS) != 0;
 	now.next_secondary |= (held & WPAD_BUTTON_PLUS) != 0;
-	now.nav[NAV_UP] |= (held & WPAD_BUTTON_UP) != 0;
-	now.nav[NAV_DOWN] |= (held & WPAD_BUTTON_DOWN) != 0;
-	now.nav[NAV_LEFT] |= (held & WPAD_BUTTON_LEFT) != 0;
-	now.nav[NAV_RIGHT] |= (held & WPAD_BUTTON_RIGHT) != 0;
 	now.accept |= (held & (WPAD_BUTTON_A | WPAD_BUTTON_2)) != 0;
 	now.back |= (held & (WPAD_BUTTON_B | WPAD_BUTTON_1)) != 0;
 	now.menu |= (held & WPAD_BUTTON_HOME) != 0;
