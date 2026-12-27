@@ -604,7 +604,7 @@ int main( int argc, char* argv[] )
 		strcat( cli, " " );
 		strcat( cli, argv[i] );
 	}
-#ifdef WII
+#if defined( WII ) || defined( X360 )
 	strcat( cli, " -Debug" ); // the log goes to debug.log on the card
 #endif
 	DebugPrintf("cli: %s\n",cli);

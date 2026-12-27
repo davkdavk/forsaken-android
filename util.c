@@ -183,8 +183,8 @@ void DebugPrintf_( const char * format, ... ) // no timestamp prefix
 	DebugPuts(buf);
 }
 
-#ifdef WII
-extern void wii_log( const char * text );
+#if defined( WII ) || defined( X360 )
+extern void console_log( const char * text );
 #endif
 void DebugPuts( char * buf )
 {
@@ -199,8 +199,8 @@ void DebugPuts( char * buf )
 	// stderr is discarded on Android; route engine logging to logcat so it
 	// can be read with: adb logcat -s forsaken:V
 	__android_log_write( ANDROID_LOG_INFO, "forsaken", buf );
-#elif defined( WII )
-	wii_log( buf );
+#elif defined( WII ) || defined( X360 )
+	console_log( buf );
 #else
 	fputs( buf, stderr );
 #endif

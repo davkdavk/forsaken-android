@@ -591,6 +591,8 @@
 #define LT_MENU_InGame24 "Watch Player"
 #ifdef WII
 #define LT_MENU_InGame25 "Quit to Homebrew Channel"
+#elif defined( X360 )
+#define LT_MENU_InGame25 "Quit to dashboard"
 #else
 #define LT_MENU_InGame25 "Quit to desktop"
 #endif

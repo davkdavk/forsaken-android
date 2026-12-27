@@ -1,7 +1,7 @@
 /* handle keyboard and mouse control */
 
-#ifdef WII
-#include "wii/wii.h"
+#if defined( WII ) || defined( X360 )
+#include "console.h"
 #endif
 #include <math.h>
 
@@ -882,8 +882,8 @@ void control_ship( USERCONFIG *conf, SHIPCONTROL *ctrl )
   ctrl->drop_secondary    = key_pressed( &conf->drop_secondary );
   ctrl->drop_shield     = key_pressed( &conf->drop_shield );
   ctrl->drop_ammo       = key_pressed( &conf->drop_ammo );
-#ifdef WII
-  wii_pad_ship( ctrl );
+#if defined( WII ) || defined( X360 )
+  console_pad_ship( ctrl );
 #endif
 
   ctrl->select_primary = 0;

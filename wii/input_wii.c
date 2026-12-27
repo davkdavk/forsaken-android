@@ -383,7 +383,7 @@ bool handle_events( void )
 	return true;
 }
 
-void wii_pad_ship( SHIPCONTROL *ctrl )
+void console_pad_ship( SHIPCONTROL *ctrl )
 {
 	extern float framelag;
 	INPUT_INTENT in = now.ship;

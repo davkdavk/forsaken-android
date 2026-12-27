@@ -352,6 +352,8 @@ int16_t	AddTexture( TLOADHEADER * Tloadheader , char * Name , u_int16_t ColourKe
 bool use_original_textures = false;
 #ifdef WII
 #define TEXTURE_EXT ".GXT" // made from the PNG files by wii/tools/wii_data.py
+#elif defined( X360 )
+#define TEXTURE_EXT ".XTX" // by x360/tools/x360_data.py
 #else
 #define TEXTURE_EXT ".PNG"
 #endif
