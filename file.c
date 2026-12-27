@@ -235,6 +235,24 @@ bool file_time( const char * path, struct filetime *t )
 }
 #endif
 
+#ifdef X360
+// Through stdio, as the 360 keeps the game's files in one.
+long Read_File( char * Filename, char * File_Buffer, long Read_Size )
+{
+	FILE * f;
+	long Bytes_Read = 0;
+
+	if( Read_Size == 0 )
+		Read_Size = Get_File_Size( Filename );
+	f = file_open( Filename, "rb" );
+	if( f )
+	{
+		Bytes_Read = fread( File_Buffer, 1, Read_Size, f );
+		fclose( f );
+	}
+	return ( Bytes_Read );
+}
+#else
 long Read_File( char * Filename, char * File_Buffer, long Read_Size )
 {
 	int	Handle = -1;
@@ -267,6 +285,7 @@ long Read_File( char * Filename, char * File_Buffer, long Read_Size )
 	// return the size of the file
 	return ( Bytes_Read );
 }
+#endif
 
 bool delete_file( char * str )
 {

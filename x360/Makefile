@@ -20,7 +20,7 @@ SHADERS := $(wildcard shaders/*.vert shaders/*.frag)
 CFLAGS  := -O2 -g -mcpu=cell -fno-pic -std=gnu17 -fcommon -fno-strict-aliasing -include wii_compat.h -Iinclude -I../wii/include -I../wii/lua -I. -I$(ROOT) -I$(OUT) \
            -I$(XSDK)/include -DX360 -DBSP -DTEXTURE_PNG -DSOUND_SUPPORT -DCONTROLS_PICTURE $(EXTRA)
 WARN    := -Wall -Wno-unused -Wno-parentheses -Wno-misleading-indentation -Wno-unused-but-set-variable -Wno-pointer-sign -Wno-missing-braces -Wno-comment -Wno-incompatible-pointer-types
-LDFLAGS := -static -nostdlib -T $(XSDK)/src/xsdk.ld -Wl,-Map,$(OUT)/forsaken.map
+LDFLAGS := -static -nostdlib -T $(XSDK)/src/xsdk.ld -Wl,-Map,$(OUT)/forsaken.map,--wrap=fopen,--wrap=stat,--wrap=access
 
 OBJ     := $(addprefix $(OUT)/game/,$(GAME:.c=.o)) $(addprefix $(OUT)/own/,$(OWN:.c=.o)) $(OUT)/own/shared.o $(addprefix $(OUT)/lua/,$(LUASRC:.c=.o))
 

@@ -12,6 +12,9 @@
 #include <lauxlib.h>
 #include "luasocket.h"
 #include "mime.h"
+#ifdef X360
+#include "x360.h"
+#endif
 
 // Used by the scripts for looking up servers on the internet.
 static int nothing( lua_State *L, const char *text )
@@ -75,6 +78,8 @@ int glob( const char *pattern, int flags, int (*error)( const char *, int ), glo
 	char folder[256], path[512];
 	const char *file = strrchr( pattern, '/' );
 	size_t length = file ? file - pattern : 0;
+	const char *name = NULL;
+	unsigned at = 0;
 	struct dirent *entry;
 	DIR *dir;
 
@@ -85,22 +90,37 @@ int glob( const char *pattern, int flags, int (*error)( const char *, int ), glo
 	folder[length] = 0;
 	file = file ? file + 1 : pattern;
 	dir = opendir( length ? folder : "." );
+#ifdef X360
+	if( !dir && !(name = x360_pack_list( folder, &at )) )
+		return GLOB_NOMATCH;
+	for( ;; name = NULL )
+#else
 	if( !dir )
 		return GLOB_NOMATCH;
-	while( (entry = readdir( dir )) )
+	for( ;; name = NULL )
+#endif
 	{
 		char **more;
-		if( entry->d_name[0] == '.' || !fits( file, entry->d_name ) )
+		if( !name && dir && (entry = readdir( dir )) )
+			name = entry->d_name;
+#ifdef X360
+		if( !name )
+			name = x360_pack_list( folder, &at );
+#endif
+		if( !name )
+			break;
+		if( name[0] == '.' || !fits( file, name ) )
 			continue;
 		more = realloc( g->gl_pathv, (g->gl_pathc + 2) * sizeof(char *) );
 		if( !more )
 			break;
 		g->gl_pathv = more;
-		snprintf( path, sizeof(path), "%s%s%s", folder, length ? "/" : "", entry->d_name );
+		snprintf( path, sizeof(path), "%s%s%s", folder, length ? "/" : "", name );
 		g->gl_pathv[g->gl_pathc++] = strdup( path );
 		g->gl_pathv[g->gl_pathc] = NULL;
 	}
-	closedir( dir );
+	if( dir )
+		closedir( dir );
 	if( !g->gl_pathc )
 		return GLOB_NOMATCH;
 	qsort( g->gl_pathv, g->gl_pathc, sizeof(char *), by_name );

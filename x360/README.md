@@ -16,7 +16,11 @@ None are in this repository. Convert the folder that holds your own copy's `data
 
     python3 x360/tools/x360_data.py IN_FOLDER OUT_FOLDER
 
-Put `controls/controls.png` in `data/textures` of the first folder before you do. Then put `default.xex` in the second.
+Put `controls/controls.png` in `data/textures` of the first folder before you do. Then put the thousands of files into one, and `default.xex` beside it:
+
+    python3 x360/tools/x360_pack.py OUT_FOLDER FINAL_FOLDER
+
+The game also runs from the loose files, if `forsaken.pak` is not there.
 
 ## Run
 Copy the folder to the hard disk or a USB drive and start `default.xex`.

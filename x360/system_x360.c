@@ -69,8 +69,9 @@ static void stop( const char *why )
 bool sdl_init( void )
 {
 	clock_gettime( CLOCK_MONOTONIC, &started );
+	x360_pack_open();
 	if( !is_folder( "data" ) )
-		stop( "The game's files were not found. Copy the whole Forsaken folder, with the folder \"data\" beside default.xex." );
+		stop( "The game's files were not found. Copy the whole Forsaken folder, with forsaken.pak beside default.xex." );
 	mkdir( "logs", 0777 );
 	mkdir( "savegame", 0777 );
 	mkdir( "pilots", 0777 );
