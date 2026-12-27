@@ -27,3 +27,4 @@ wii/wii_build/
 wii/wii_build_leaks/
 wii/wii_build_picture/
 x360/x360_build/
+__pycache__/
