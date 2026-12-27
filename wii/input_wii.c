@@ -35,6 +35,7 @@ typedef struct
 } pads_t;
 
 static pads_t now, before;
+static bool menu_buttons;	// held since a menu was open: they must not fire
 
 // Tests can press buttons through sd:/forsaken/input_test.txt: one letter each half second.
 // u d l r a b m: menus; F forward, L R U D turn, 1 2 fire, . nothing.
@@ -143,8 +144,13 @@ static void read_remote( void )
 		const float x = stick( &ext.nunchuk.js, false ), y = stick( &ext.nunchuk.js, true );
 		add( &now.ship.yaw, x );
 		add( &now.ship.pitch, y );
-		if( held & WPAD_NUNCHUK_BUTTON_Z ) add( &now.ship.forward, 1.0f );
-		if( held & WPAD_NUNCHUK_BUTTON_C ) add( &now.ship.forward, -1.0f );
+		if( (held & WPAD_NUNCHUK_BUTTON_Z) && (held & WPAD_NUNCHUK_BUTTON_C) )
+		{
+			add( &now.ship.forward, 1.0f );
+			now.ship.turbo = 1;
+		}
+		else if( held & WPAD_NUNCHUK_BUTTON_Z ) add( &now.ship.forward, 1.0f );
+		else if( held & WPAD_NUNCHUK_BUTTON_C ) add( &now.ship.forward, -1.0f );
 		now.nav[NAV_UP] |= y > 0.4f;
 		now.nav[NAV_DOWN] |= y < -0.4f;
 		now.nav[NAV_LEFT] |= x < -0.4f;
@@ -154,18 +160,20 @@ static void read_remote( void )
 	if( held & WPAD_BUTTON_LEFT ) add( &now.ship.right, -1.0f );
 	if( held & WPAD_BUTTON_UP ) add( &now.ship.up, 1.0f );
 	if( held & WPAD_BUTTON_DOWN ) add( &now.ship.up, -1.0f );
-	if( held & WPAD_BUTTON_1 ) add( &now.ship.roll, 1.0f );
-	if( held & WPAD_BUTTON_2 ) add( &now.ship.roll, -1.0f );
+	if( (held & WPAD_BUTTON_1) && (held & WPAD_BUTTON_2) ) now.ship.fire_mine = 1;
+	else if( held & WPAD_BUTTON_1 ) add( &now.ship.roll, 1.0f );
+	else if( held & WPAD_BUTTON_2 ) add( &now.ship.roll, -1.0f );
 	now.ship.fire_primary |= (held & WPAD_BUTTON_A) != 0;
 	now.ship.fire_secondary |= (held & WPAD_BUTTON_B) != 0;
 	now.next_primary |= (held & WPAD_BUTTON_MINUS) != 0;
+	now.next_secondary |= (held & WPAD_BUTTON_PLUS) != 0;
 	now.nav[NAV_UP] |= (held & WPAD_BUTTON_UP) != 0;
 	now.nav[NAV_DOWN] |= (held & WPAD_BUTTON_DOWN) != 0;
 	now.nav[NAV_LEFT] |= (held & WPAD_BUTTON_LEFT) != 0;
 	now.nav[NAV_RIGHT] |= (held & WPAD_BUTTON_RIGHT) != 0;
 	now.accept |= (held & (WPAD_BUTTON_A | WPAD_BUTTON_2)) != 0;
 	now.back |= (held & (WPAD_BUTTON_B | WPAD_BUTTON_1)) != 0;
-	now.menu |= (held & (WPAD_BUTTON_PLUS | WPAD_BUTTON_HOME)) != 0;
+	now.menu |= (held & WPAD_BUTTON_HOME) != 0;
 }
 
 static void read_cube( void )
@@ -177,8 +185,9 @@ static void read_cube( void )
 	add( &now.ship.yaw, axis( PAD_SubStickX( 0 ) / 70.0f ) );
 	add( &now.ship.pitch, axis( PAD_SubStickY( 0 ) / 70.0f ) );
 	add( &now.ship.forward, axis( PAD_TriggerR( 0 ) / 200.0f ) - axis( PAD_TriggerL( 0 ) / 200.0f ) );
-	if( held & PAD_BUTTON_X ) add( &now.ship.roll, -1.0f );
-	if( held & PAD_BUTTON_Y ) add( &now.ship.roll, 1.0f );
+	if( (held & PAD_BUTTON_X) && (held & PAD_BUTTON_Y) ) now.ship.fire_mine = 1;
+	else if( held & PAD_BUTTON_X ) add( &now.ship.roll, -1.0f );
+	else if( held & PAD_BUTTON_Y ) add( &now.ship.roll, 1.0f );
 	now.ship.fire_primary |= (held & PAD_BUTTON_A) != 0;
 	now.ship.fire_secondary |= (held & PAD_BUTTON_B) != 0;
 	now.ship.turbo |= (held & PAD_TRIGGER_Z) != 0;
@@ -309,6 +318,11 @@ bool handle_events( void )
 	read_cube();
 	read_script();
 
+	if( CurrentMenu )
+		menu_buttons = true;
+	else if( !now.ship.fire_primary && !now.ship.fire_secondary )
+		menu_buttons = false;
+
 	for( i = 0; i < NAV_COUNT; i++ )
 	{
 		held[i] = now.nav[i] ? held[i] + 1 : 0;
@@ -337,6 +351,8 @@ void wii_pad_ship( SHIPCONTROL *ctrl )
 	in.select_next_secondary = now.next_secondary && !before.next_secondary;
 	in.select_prev_secondary = now.prev_secondary && !before.prev_secondary;
 	in.fire_mine = now.ship.fire_mine && !before.ship.fire_mine;
+	if( menu_buttons )
+		in.fire_primary = in.fire_secondary = in.fire_mine = 0;
 	apply_intent( ctrl, &in, framelag );
 }
 

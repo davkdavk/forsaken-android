@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<app version="1">
+  <name>Forsaken Wii (ProjectX)</name>
+  <coder>davkdavk, the ProjectX team</coder>
+  <version>0.1</version>
+  <release_date>20261227</release_date>
+  <short_description>Six directions of trouble. Needs the game's files</short_description>
+  <long_description>A Wii port of ProjectX, the open version of the 1998 game Forsaken.
+
+The game's files must be in the folder "forsaken" on the SD card.
+
+REMOTE AND NUNCHUK
+Stick: turn   Z / C: forward / back   D-pad: slide
+A: guns   B: missiles   - / +: change gun / missile
+1 / 2: roll   1+2: mine   Z+C: turbo   Home: menu
+
+GAMECUBE PAD
+C-stick: turn   R / L: forward / back   Stick: slide
+A: guns   B: missiles   D-pad: change weapons
+Y / X: roll   X+Y: mine   Z: turbo   Start: menu
+
+CLASSIC CONTROLLER
+Right stick: turn   R / L: forward / back   Left stick: slide
+A: guns   B: missiles   D-pad: change weapons
+ZL / ZR: roll   Y: mine   X: turbo   + or Home: menu
+
+Single player only.</long_description>
+</app>

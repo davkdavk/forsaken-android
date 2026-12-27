@@ -589,7 +589,11 @@
 #define LT_MENU_InGame22 "Quit to Main Menu"
 #define LT_MENU_InGame23 "Debugging"
 #define LT_MENU_InGame24 "Watch Player"
+#ifdef WII
+#define LT_MENU_InGame25 "Quit to Homebrew Channel"
+#else
 #define LT_MENU_InGame25 "Quit to desktop"
+#endif
 #define LT_MENU_InGame26 "Host Options"
 #define LT_MENU_InGame27 "Collision Perspective"
 #define LT_MENU_InGame28 "normal kill messages "
