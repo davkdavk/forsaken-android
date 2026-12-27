@@ -1,6 +1,6 @@
 # Forsaken on the Xbox 360
 
-A port of ProjectX to the Xbox 360, for consoles that run unsigned programs (RGH or JTAG). 1280x720, single player only.
+A port of ProjectX to the Xbox 360, for consoles that run unsigned programs (RGH or JTAG). 1280x720 or 1920x1080, single player only.
 
 It is made with [xsdk](https://github.com/xenosworks/xsdk), a free toolkit. Nothing of Microsoft's own kit is used.
 
@@ -36,3 +36,7 @@ The picture is in the game under Controls. It is drawn by `controls/draw_pad.py`
 
 ## How it fits together
 The files in `wii` that say nothing about the Wii (`shared.c`, `lua`, some headers) are used here too, and so is `lendian.h`: both consoles are big endian and the game's files are not.
+
+## 1920x1080
+
+The same program, copied to a name with `1080` in it (`forsaken-1080.xex`), draws 1920x1080 if the console is set to that. The picture and its depth do not fit in the GPU's own memory at that size, so the frame is recorded and drawn in two halves. xsdk needs `patches/xsdk-display.patch` applied; it also lets the game start in Xenia.

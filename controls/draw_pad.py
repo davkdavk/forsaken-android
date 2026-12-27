@@ -148,7 +148,7 @@ def label(name, what, side, y, path, more=None):
 
 label('LT', 'Fire missile', -1, 196, [(X - 218, 196)])
 label('LB', 'Drop mine', -1, 268, [(X - 262, 268), (X - 243, Y - 133)])
-label('LEFT STICK', 'Slide', -1, 352, [(X - 217, LS[1] + 9)], 'left, right, up, down')
+label('LEFT STICK', 'Move', -1, 352, [(X - 217, LS[1] + 9)], 'up / down: forward, back|left / right: slide')
 label('D-PAD', 'Weapons', -1, 468, [(X - 250, 468), (DP[0] - 32, DP[1] + 6)], 'left / right: gun|up / down: missile')
 label('RT', 'Shoot', 1, 196, [(X + 218, 196)])
 label('RB', 'Nitro', 1, 268, [(X + 262, 268), (X + 243, Y - 133)])

@@ -8,6 +8,7 @@
 #include "new3d.h"
 #include "util.h"
 #include "file.h"
+#include "title.h"
 #include "controls_screen.h"
 #include "x360.h"
 
@@ -54,7 +55,16 @@ static struct
 	uint32_t address, used, fence;
 } frames[FRAMES], *frame = frames;
 static uint32_t frame_number = 1;
-static uint32_t most_used;
+
+extern SLIDER TextScaleSlider;
+bool SetTextScale( SLIDER *slider );
+
+// 1920x1080 with depth does not fit in the memory that the GPU draws in. Such a frame is recorded, and the GPU runs
+// the recording once for each half of the picture.
+#define COMMAND_WORDS (1023 * 1024)	// the most one takes
+static bool halves;
+static XsdkCommandBuffer commands[FRAMES];
+static uint32_t most_used, most_words;
 
 static uint32_t frame_copy( const void *from, uint32_t bytes )
 {
@@ -154,6 +164,22 @@ static bool load_shaders( void )
 	return true;
 }
 
+static uint32_t texture_memory;
+#define DEAD 512
+static struct { XsdkTexture texture; uint32_t frame; } dead[DEAD];
+static int dead_count;
+
+static void bury( void )
+{
+	int i, kept = 0;
+	for( i = 0; i < dead_count; i++ )
+		if( frame_number - dead[i].frame > FRAMES )
+			xsdk_texture_free( &dead[i].texture );
+		else
+			dead[kept++] = dead[i];
+	dead_count = kept;
+}
+
 static void start_frame( void )
 {
 	NTSTATUS status;
@@ -172,7 +198,19 @@ static void start_frame( void )
 		xsdk_gpu_wait( frame->fence, 5000 );
 	frame->used = 0;
 	xsdk_gpu_invalidate( xsdk_gpu_address( frame->memory ), FRAME_BYTES );
-	xsdk_gpu_set_target( width, height );
+	bury();
+	if( halves )
+	{
+		const XsdkTiling both = { .width = width, .height = height, .samples = 1, .targets = { { XSDK_TARGET_8_8_8_8, 0 } }, .count = 1, .depth = true };
+		status = xsdk_gpu_begin_tiles( &both, &commands[frame_number % FRAMES] );
+		if( !NT_SUCCESS( status ) )
+		{
+			xsdk_log_write( "video: the frame could not be started, 0x%08X", (unsigned) status );
+			exit( 1 );
+		}
+	}
+	else
+		xsdk_gpu_set_target( width, height );
 	state_changed = viewport_changed = matrix_changed = true;
 	shader_now = -1;
 	frame_open = true;
@@ -189,7 +227,11 @@ bool x360_video_init( void )
 		xsdk_log_write( "video: no logo, 0x%08X", (unsigned) status );
 	status = xsdk_gpu_open();
 	if( NT_SUCCESS( status ) )
-		status = xsdk_present_open( XSDK_DISPLAY_720P, 3, 1, &width, &height );
+	{
+		// The same program under a name with 1080 in it tries the larger picture.
+		const char *name = xsdk_log_path();
+		status = xsdk_present_open( name && strstr( name, "1080" ) ? XSDK_DISPLAY_1080P : XSDK_DISPLAY_720P, 3, 1, &width, &height );
+	}
 	if( !NT_SUCCESS( status ) )
 	{
 		xsdk_log_write( "video: could not open the display, 0x%08X", (unsigned) status );
@@ -199,6 +241,13 @@ bool x360_video_init( void )
 		if( !(frames[i].memory = xsdk_gpu_alloc( FRAME_BYTES )) )
 		{
 			xsdk_log_write( "video: no memory for frame %d", i );
+			return false;
+		}
+	halves = width * height > 1280 * 960;
+	for( i = 0; halves && i < FRAMES; i++ )
+		if( !NT_SUCCESS( xsdk_gpu_command_buffer_create( &commands[i], COMMAND_WORDS ) ) )
+		{
+			xsdk_log_write( "video: no memory for commands" );
 			return false;
 		}
 	if( !load_shaders() )
@@ -226,7 +275,21 @@ void sdl_render_present( render_info_t *info )
 #endif
 	if( frame->used > most_used )
 		most_used = frame->used;
-	xsdk_gpu_resolve( screen_address, width, height, 0xFF000000 );
+	if( halves )
+	{
+		XsdkTexture screen;
+		XsdkTileResolve copy = { .target = 0, .texture = &screen, .clear_rgba = { 0.0f, 0.0f, 0.0f, 1.0f } };
+		NTSTATUS status;
+		xsdk_texture_init( &screen, XSDK_FORMAT_B8G8R8A8, width, height, 1, true );	// as the display reads it
+		xsdk_texture_attach( &screen, xsdk_present_pixels( screen_address ) );
+		status = xsdk_gpu_end_tiles( &copy, 1 );
+		if( !NT_SUCCESS( status ) )
+			xsdk_log_write( "video: a frame was dropped, 0x%08X", (unsigned) status );
+		if( commands[frame_number % FRAMES].count > most_words )
+			most_words = commands[frame_number % FRAMES].count;
+	}
+	else
+		xsdk_gpu_resolve( screen_address, width, height, 0xFF000000 );
 	frame->fence = xsdk_gpu_fence();
 	xsdk_present_end();
 	frame_open = false;
@@ -242,9 +305,9 @@ void sdl_render_present( render_info_t *info )
 		xsdk_present_stats( &stats );
 		late = stats.missed - last_missed;
 		last_missed = stats.missed;
-		DebugPrintf( "[TIME] per frame, us of 16667: CPU %u, longest %u; %u of 600 late; %u KB drawn from\n",
-			(unsigned) (sum / 600), (unsigned) longest, (unsigned) late, (unsigned) (most_used / 1024) );
-		count = longest = most_used = 0;
+		DebugPrintf( "[TIME] per frame, us of 16667: CPU %u, longest %u; %u of 600 late; %u KB drawn from, %u KB of commands\n",
+			(unsigned) (sum / 600), (unsigned) longest, (unsigned) late, (unsigned) (most_used / 1024), (unsigned) (most_words / 256) );
+		count = longest = most_used = most_words = 0;
 		sum = 0;
 	}
 	start_frame();
@@ -271,6 +334,7 @@ bool sdl_init_video( void )
 	render_info.ThisMode = render_info.WindowsDisplay = render_info.default_mode = modes[0];
 	render_info.window_size.cx = width;
 	render_info.window_size.cy = height;
+	SetTextScale( &TextScaleSlider );
 	render_info.fullscreen = true;
 	render_info.aspect_ratio = 16.0f / 9.0f;	// xsdk puts black bars on a 4:3 screen
 	return render_init( &render_info );
@@ -431,12 +495,17 @@ typedef struct
 	bool ready;
 } picture_t;
 
-static uint32_t texture_memory;
-
-static void wait_for_gpu( void )
+// Frames already queued may still read a texture, so it is freed some frames later.
+static void throw_away( XsdkTexture *texture )
 {
-	const uint32_t fence = xsdk_gpu_fence();
-	xsdk_gpu_wait( fence, 5000 );
+	texture_memory -= texture->size_bytes;
+	if( dead_count == DEAD )
+	{
+		xsdk_log_write( "video: too many textures freed at once" );	// and one is lost
+		return;
+	}
+	dead[dead_count].texture = *texture;
+	dead[dead_count++].frame = frame_number;
 }
 
 static bool load_texture( picture_t *t, const char *name, u_int16_t *w, u_int16_t *h, bool *colourkey )
@@ -485,11 +554,7 @@ static bool load_texture( picture_t *t, const char *name, u_int16_t *w, u_int16_
 	}
 	free( data );
 	if( t->ready )
-	{
-		wait_for_gpu();
-		texture_memory -= t->texture.size_bytes;
-		xsdk_texture_free( &t->texture );
-	}
+		throw_away( &t->texture );
 	t->texture = made;
 	t->ready = true;
 	texture_memory += made.size_bytes;
@@ -530,11 +595,7 @@ void release_texture( LPTEXTURE texture )
 	if( !t )
 		return;
 	if( t->ready )
-	{
-		wait_for_gpu();
-		texture_memory -= t->texture.size_bytes;
-		xsdk_texture_free( &t->texture );
-	}
+		throw_away( &t->texture );
 	free( t );
 }
 

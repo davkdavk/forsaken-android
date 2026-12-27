@@ -15027,6 +15027,15 @@ bool SetTextScale( SLIDER *slider )
 {
 	FontWidth = 8.0F + (4.0F*slider->value);
 	FontHeight = 8.0F + (4.0F*slider->value);
+#ifdef X360
+	// The same size on the TV at 1080 lines as at 720.
+	// The settings are read before there is a screen, so render_xenos.c comes back here when there is.
+	if( render_info.window_size.cy )
+	{
+		FontWidth = FontWidth * render_info.window_size.cy / 720;
+		FontHeight = FontHeight * render_info.window_size.cy / 720;
+	}
+#endif
 	return true;
 }
 

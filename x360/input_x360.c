@@ -110,7 +110,7 @@ static void play( const INPUT_GAMEPAD *pad )
 	add( &now.ship.pitch, Config.invert_pitch ? -y : y );
 	stick( pad->thumb_lx, pad->thumb_ly, &x, &y );
 	add( &now.ship.right, x );
-	add( &now.ship.up, y );
+	add( &now.ship.forward, y );
 	if( held & INPUT_GAMEPAD_X ) add( &now.ship.forward, 1.0f );
 	if( held & INPUT_GAMEPAD_A ) add( &now.ship.forward, -1.0f );
 	if( held & INPUT_GAMEPAD_RIGHT_SHOULDER )
