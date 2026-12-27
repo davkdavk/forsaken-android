@@ -9347,7 +9347,11 @@ void GetGamePrefs( void )
 	CLAMP( WaterDetailSlider.value, WaterDetailSlider.max );
 	SetWaterDetail( &WaterDetailSlider );
 
+#ifdef X360
+		TextScaleSlider.value = config_get_int("TextScale", 2); // read from across a room
+#else
 		TextScaleSlider.value = config_get_int("TextScale", 0.0F);
+#endif
 		CLAMP(TextScaleSlider.value, TextScaleSlider.max);
 		SetTextScale( &TextScaleSlider );
 
