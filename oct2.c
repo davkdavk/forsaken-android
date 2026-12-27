@@ -4534,6 +4534,12 @@ void SetCam(int ship, int Cam)
 }
 
 
+#if defined( WII ) || defined( X360 )
+#define PRESS_TO_CONTINUE "Press any button to continue"
+#else
+#define PRESS_TO_CONTINUE "Press any key to continue"
+#endif
+
 /*===================================================================
   Procedure :   Show In Game Stats...
   Input   :   nothing...
@@ -4544,7 +4550,7 @@ void ShowDeathModeStats()
 {
 	ShowGameStats( BOX_BG );
 	if( Ships[ WhoIAm ].Timer < RESPAWN_TIMER )
-		CenterPrint4x5Text( "Press any key to continue" , render_info.window_size.cy - (FontHeight*2) , GREEN );	
+		CenterPrint4x5Text( PRESS_TO_CONTINUE , render_info.window_size.cy - (FontHeight*2) , GREEN );	
 }
 
 /* Display the Statistics in-game when key is pressed */

@@ -40,7 +40,7 @@ static pads_t now, before;
 static bool menu_buttons;	// held since a menu was open: they must not fire
 
 // Tests can press buttons through input_test.txt beside default.xex: one letter each half second.
-// u d l r a b m: menus; F forward, L R U D turn, 1 2 fire, . nothing.
+// u d l r a b m: menus; F forward, L R U D turn, 1 2 fire, K die, G die with no lives left, . nothing.
 // @ visits every level in turn for the rest of the run, flying and firing; @5 starts at level 5.
 static char script[1024];
 static size_t script_at;
@@ -220,6 +220,14 @@ static void read_script( void )
 	if( c == 'D' ) add( &now.ship.pitch, -0.6f );
 	if( c == '1' ) now.ship.fire_primary = 1;
 	if( c == '2' ) now.ship.fire_secondary = 1;
+	if( (c == 'K' || c == 'G') && script_wait == 0 )
+	{
+		extern int16_t Lives;
+		Ships[WhoIAm].Object.Mode = DEATH_MODE;
+		Ships[WhoIAm].Timer = 0.0F;
+		if( c == 'G' )
+			Lives = 0;
+	}
 }
 
 static void send( int code )
@@ -263,6 +271,9 @@ bool handle_events( void )
 		menu_buttons = true;
 	else if( !now.accept && !now.back && !now.ship.fire_primary && !now.ship.fire_secondary )
 		menu_buttons = false;
+
+	// "Press any button to continue" after dying waits for a key to be let go. F15 does nothing else in the game.
+	key_states[SDLK_F15] = !menu_buttons && (now.accept || now.back || now.ship.fire_primary || now.ship.fire_secondary || now.ship.fire_mine);
 
 	for( i = 0; i < NAV_COUNT; i++ )
 	{

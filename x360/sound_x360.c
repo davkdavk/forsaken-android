@@ -130,6 +130,8 @@ static float soft( float v )
 	return v < 0.0f ? -out : out;
 }
 
+static pthread_t thread;
+
 static void *play_all( void *nothing )
 {
 	static float l[XSDK_AUDIO_FRAME_SAMPLES], r[XSDK_AUDIO_FRAME_SAMPLES];
@@ -160,7 +162,6 @@ static void *play_all( void *nothing )
 
 bool sound_init( void )
 {
-	static pthread_t thread;
 	NTSTATUS status;
 	if( running )
 		return true;
@@ -179,7 +180,6 @@ bool sound_init( void )
 		return false;
 	}
 	xsdk_thread_place( xsdk_pthread_handle( thread ), 4 );
-	pthread_detach( thread );
 	return true;
 }
 
@@ -189,6 +189,7 @@ void sound_destroy( void )
 		return;
 	running = false;
 	xsdk_audio_close();
+	pthread_join( thread, NULL );
 }
 
 bool sound_listener_position( float x, float y, float z )

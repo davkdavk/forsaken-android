@@ -2868,11 +2868,29 @@ MENU	MENU_SelectScreenMode = {
 	}
 };
 
+#ifdef X360
+int Antialiasing = 1;	// 0 none, 1 two samples, 2 four samples: render_xenos.c reads it at the start of a frame
+
+static void SelectAntialiasing( MENUITEM *Item ) { Antialiasing = (Antialiasing + 1) % 3; }
+
+static void DrawAntialiasing( MENUITEM *Item )
+{
+	static char *names[] = { " OFF", " 2X", " 4X" };
+	int y = (int) ( ( Item->y >> 1 ) * ModeScaleY );
+	Print4x5Text( Item->StrPnt, (int) ( ( Item->x >> 1 ) * ModeScaleX ), y, InGameMenuColour );
+	Print4x5Text( names[Antialiasing], -1, y, 1 );
+}
+#endif
+
 /*XXX*/
 MENU	MENU_Visuals = {
 	LT_MENU_Visuals0 /*"Visuals"*/, NULL, NULL, NULL, 0,
 	{
+#ifdef X360
+		{ 200, 128 + ( 0*16 ), 0, 0, 0, "ANTIALIASING ", 0, 0, &Antialiasing, NULL, SelectAntialiasing, DrawAntialiasing, NULL, 0 },
+#else
 		{ 200, 128 + ( 0*16 ), 0, 0, 0, LT_MENU_Visuals1		/*"Select Screen Mode"		*/, 0, 0, NULL,									&MENU_SelectScreenMode,		MenuChange,			MenuItemDrawName,		NULL, 0 },
+#endif
 		
 		{ 200, 128 + ( 2*16 ), 0, 0, 0, "TEXT SCALE", 0, 0,	&TextScaleSlider,	NULL,	SelectSlider,	DrawSlider, NULL, 0 },
 
@@ -9349,6 +9367,9 @@ void GetGamePrefs( void )
 
 #ifdef X360
 		TextScaleSlider.value = config_get_int("TextScale", 2); // read from across a room
+		Antialiasing = config_get_int( "Antialiasing", 1 );
+		if( Antialiasing < 0 || Antialiasing > 2 )
+			Antialiasing = 1;
 #else
 		TextScaleSlider.value = config_get_int("TextScale", 0.0F);
 #endif
@@ -9515,6 +9536,9 @@ void SetGamePrefs( void )
 	config_set_int( "Gamma",			GammaSlider.value );
 	config_set_int( "water",			WaterDetailSlider.value );
 	config_set_int( "TextScale", TextScaleSlider.value );
+#ifdef X360
+	config_set_int( "Antialiasing", Antialiasing );
+#endif
 	config_set_int( "TimeLimit",			MyTimeLimit.value );
 	config_set_int( "HUDColour", HUDColour );
 	config_set_int( "InGameMenuColour", InGameMenuColour );

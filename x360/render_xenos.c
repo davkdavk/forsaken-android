@@ -20,6 +20,7 @@
 #include <xsdk/splash.h>
 #include <xsdk/texture.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -59,11 +60,13 @@ static uint32_t frame_number = 1;
 extern SLIDER TextScaleSlider;
 bool SetTextScale( SLIDER *slider );
 
-// 1920x1080 with depth does not fit in the memory that the GPU draws in. Such a frame is recorded, and the GPU runs
-// the recording once for each half of the picture.
+// 1920x1080 with depth does not fit in the memory that the GPU draws in, nor does 1280x720 with 2 or 4 samples a pixel.
+// Such a frame is recorded, and the GPU runs the recording once for each band of the picture: 2 at 1080 lines, 4 with
+// 2 samples there, 7 with 4. One that fits is a single band, so that there is one way to draw.
 #define COMMAND_WORDS (1023 * 1024)	// the most one takes
-static bool halves;
+extern int Antialiasing;	// title.c
 static XsdkCommandBuffer commands[FRAMES];
+static uint32_t samples;
 static uint32_t most_used, most_words;
 
 static uint32_t frame_copy( const void *from, uint32_t bytes )
@@ -138,6 +141,7 @@ static struct { XsdkShader shader; const XsdkBuiltShader *built; } pixel_shaders
 enum { PLAIN, PICTURE, CUTOUT };
 static uint32_t width = 1280, height = 720, screen_address;
 static bool video_open, frame_open;
+static void video_stop( void );
 static render_viewport_t viewport;
 static bool viewport_changed = true, matrix_changed = true;
 static int shader_now = -1;
@@ -199,18 +203,14 @@ static void start_frame( void )
 	frame->used = 0;
 	xsdk_gpu_invalidate( xsdk_gpu_address( frame->memory ), FRAME_BYTES );
 	bury();
-	if( halves )
+	samples = 1 << Antialiasing;
+	const XsdkTiling both = { .width = width, .height = height, .samples = samples, .targets = { { XSDK_TARGET_8_8_8_8, 0 } }, .count = 1, .depth = true };
+	status = xsdk_gpu_begin_tiles( &both, &commands[frame_number % FRAMES] );
+	if( !NT_SUCCESS( status ) )
 	{
-		const XsdkTiling both = { .width = width, .height = height, .samples = 1, .targets = { { XSDK_TARGET_8_8_8_8, 0 } }, .count = 1, .depth = true };
-		status = xsdk_gpu_begin_tiles( &both, &commands[frame_number % FRAMES] );
-		if( !NT_SUCCESS( status ) )
-		{
-			xsdk_log_write( "video: the frame could not be started, 0x%08X", (unsigned) status );
-			exit( 1 );
-		}
+		xsdk_log_write( "video: the frame could not be started, 0x%08X", (unsigned) status );
+		exit( 1 );
 	}
-	else
-		xsdk_gpu_set_target( width, height );
 	state_changed = viewport_changed = matrix_changed = true;
 	shader_now = -1;
 	frame_open = true;
@@ -243,8 +243,7 @@ bool x360_video_init( void )
 			xsdk_log_write( "video: no memory for frame %d", i );
 			return false;
 		}
-	halves = width * height > 1280 * 960;
-	for( i = 0; halves && i < FRAMES; i++ )
+	for( i = 0; i < FRAMES; i++ )
 		if( !NT_SUCCESS( xsdk_gpu_command_buffer_create( &commands[i], COMMAND_WORDS ) ) )
 		{
 			xsdk_log_write( "video: no memory for commands" );
@@ -257,8 +256,36 @@ bool x360_video_init( void )
 	}
 	xsdk_log_write( "video: %ux%u", (unsigned) width, (unsigned) height );
 	video_open = true;
+	atexit( video_stop );
 	start_frame();
 	return true;
+}
+
+static void end_frame( void )
+{
+	XsdkTexture screen;
+	XsdkTileResolve copy = { .target = 0, .texture = &screen, .clear_rgba = { 0.0f, 0.0f, 0.0f, 1.0f } };
+	NTSTATUS status;
+	xsdk_texture_init( &screen, XSDK_FORMAT_B8G8R8A8, width, height, 1, true );	// as the display reads it
+	xsdk_texture_attach( &screen, xsdk_present_pixels( screen_address ) );
+	status = xsdk_gpu_end_tiles( &copy, 1 );
+	if( !NT_SUCCESS( status ) )
+		xsdk_log_write( "video: a frame was dropped, 0x%08X", (unsigned) status );
+	if( commands[frame_number % FRAMES].count > most_words )
+		most_words = commands[frame_number % FRAMES].count;
+	frame->fence = xsdk_gpu_fence();
+	xsdk_present_end();
+	frame_open = false;
+}
+
+// The GPU must not be left with half a frame when the program ends: xsdk can't give it back to the dashboard then.
+static void video_stop( void )
+{
+	if( !video_open )
+		return;
+	if( frame_open )
+		end_frame();
+	video_open = false;
 }
 
 void sdl_render_present( render_info_t *info )
@@ -269,30 +296,15 @@ void sdl_render_present( render_info_t *info )
 	XsdkPresentStats stats;
 	const uint64_t before = now_us();
 
+	if( !video_open )
+		return;
 	start_frame();
 #ifdef CONTROLS_PICTURE
 	ControlsScreenDraw();
 #endif
 	if( frame->used > most_used )
 		most_used = frame->used;
-	if( halves )
-	{
-		XsdkTexture screen;
-		XsdkTileResolve copy = { .target = 0, .texture = &screen, .clear_rgba = { 0.0f, 0.0f, 0.0f, 1.0f } };
-		NTSTATUS status;
-		xsdk_texture_init( &screen, XSDK_FORMAT_B8G8R8A8, width, height, 1, true );	// as the display reads it
-		xsdk_texture_attach( &screen, xsdk_present_pixels( screen_address ) );
-		status = xsdk_gpu_end_tiles( &copy, 1 );
-		if( !NT_SUCCESS( status ) )
-			xsdk_log_write( "video: a frame was dropped, 0x%08X", (unsigned) status );
-		if( commands[frame_number % FRAMES].count > most_words )
-			most_words = commands[frame_number % FRAMES].count;
-	}
-	else
-		xsdk_gpu_resolve( screen_address, width, height, 0xFF000000 );
-	frame->fence = xsdk_gpu_fence();
-	xsdk_present_end();
-	frame_open = false;
+	end_frame();
 
 	if( start )
 	{
@@ -305,8 +317,8 @@ void sdl_render_present( render_info_t *info )
 		xsdk_present_stats( &stats );
 		late = stats.missed - last_missed;
 		last_missed = stats.missed;
-		DebugPrintf( "[TIME] per frame, us of 16667: CPU %u, longest %u; %u of 600 late; %u KB drawn from, %u KB of commands\n",
-			(unsigned) (sum / 600), (unsigned) longest, (unsigned) late, (unsigned) (most_used / 1024), (unsigned) (most_words / 256) );
+		DebugPrintf( "[TIME] per frame, us of 16667: CPU %u, longest %u; %u of 600 late; %u KB drawn from, %u KB of commands, %u samples\n",
+			(unsigned) (sum / 600), (unsigned) longest, (unsigned) late, (unsigned) (most_used / 1024), (unsigned) (most_words / 256), (unsigned) samples );
 		count = longest = most_used = most_words = 0;
 		sum = 0;
 	}
@@ -350,7 +362,11 @@ bool render_init( render_info_t *info )
 	return true;
 }
 
-void render_cleanup( render_info_t *info ) { info->ok_to_render = false; }
+void render_cleanup( render_info_t *info )
+{
+	video_stop();
+	info->ok_to_render = false;
+}
 bool render_mode_select( render_info_t *info ) { return sdl_init_video(); }
 bool render_reset( render_info_t *info ) { return false; }
 const char *render_error_description( int error ) { return NULL; }

@@ -364,6 +364,9 @@ bool handle_events( void )
 	else if( !now.ship.fire_primary && !now.ship.fire_secondary )
 		menu_buttons = false;
 
+	// "Press any button to continue" after dying waits for a key to be let go. F15 does nothing else in the game.
+	key_states[SDLK_F15] = !menu_buttons && (now.accept || now.back || now.ship.fire_primary || now.ship.fire_secondary);
+
 	for( i = 0; i < NAV_COUNT; i++ )
 	{
 		held[i] = now.nav[i] ? held[i] + 1 : 0;
