@@ -10,6 +10,7 @@
 #include "networking.h"
 #include "new3d.h"
 #include "oct2.h"
+#include "text.h"
 #include "wii.h"
 #include "config.h"
 #include "controls_screen.h"
@@ -107,15 +108,45 @@ static void add( float *to, float v )
 	if( *to < -1.0f ) *to = -1.0f;
 }
 
+// Ours, in patches/libogc-nunchuk.patch: libogc itself gives up on a Nunchuk that does not answer the first time.
+extern s32 WPAD_RetryExpansion( s32 chan ) __attribute__(( weak ));
+
+// Says in the game what is plugged into the Remote, once and whenever it changes.
+static void tell_extension( int type )
+{
+	extern BYTE MyGameStatus;
+	extern int SystemMessageColour;
+	static int told = -1, frames;
+	if( MyGameStatus != STATUS_SinglePlayer )
+	{
+		frames = 0;
+		return;
+	}
+	if( type == told || ++frames < 90 )
+		return;
+	told = type;
+	frames = 0;
+	AddColourMessageToQue( SystemMessageColour, type == WPAD_EXP_NUNCHUK ? "NUNCHUK FOUND" : type == WPAD_EXP_CLASSIC ? "CLASSIC CONTROLLER FOUND" : "NO NUNCHUK FOUND. HOLD THE REMOTE SIDEWAYS" );
+}
+
 static void read_remote( void )
 {
 	struct expansion_t ext;
-	static int seen = -1;
+	static int seen = -1, wait, tries;
 	u32 type, held;
 	if( WPAD_Probe( 0, &type ) != WPAD_ERR_NONE )
 		return;
 	held = WPAD_ButtonsHeld( 0 );
 	WPAD_Expansion( 0, &ext );
+	if( ext.type != WPAD_EXP_NONE )
+		wait = tries = 0;
+	else if( WPAD_RetryExpansion && ++wait >= (tries < 20 ? 30 : 300) )
+	{
+		wait = 0;
+		if( WPAD_RetryExpansion( 0 ) )
+			DebugPrintf( "Remote: something is plugged in but does not answer, try %d\n", ++tries );
+	}
+	tell_extension( ext.type );
 	if( ext.type != seen )
 	{
 		seen = ext.type;

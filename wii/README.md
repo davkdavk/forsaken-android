@@ -3,7 +3,8 @@
 A port of ProjectX to the Wii: GX graphics, ASND sound, Wii Remote with Nunchuk, Classic Controller and GameCube pad. Single player only; there is no network play.
 
 ## Build
-Needs devkitPPC, libogc and libfat.
+Needs devkitPPC, libogc and libfat. Apply `wii/patches/libogc-nunchuk.patch` to libogc and rebuild its libwiiuse: without it a
+Nunchuk that does not answer the first time stays dead until the Remote connects again. The game also builds without it.
 
     make -C wii
 

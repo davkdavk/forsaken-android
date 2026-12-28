@@ -1,0 +1,90 @@
+diff --git a/wiiuse/io.c b/wiiuse/io.c
+index 4b73ee1..2b9113f 100644
+--- a/wiiuse/io.c
++++ b/wiiuse/io.c
+@@ -66,6 +66,20 @@ void wiiuse_handshake(struct wiimote_t *wm,ubyte *data,uword len)
+ 	wiiuse_status(wm,NULL);
+ }
+ 
++/* how often in a row the extension could not be read, for each remote */
++static ubyte exp_tries[8];
++
++/* The extension did not answer, as some do just after being powered or plugged in. Let the remote go on without it;
++   WPAD_RetryExpansion() tries again. */
++static void expansion_failed(struct wiimote_t *wm,ubyte *data)
++{
++	if(data) __lwp_wkspace_free(data);
++	if(exp_tries[wm->unid]<255) exp_tries[wm->unid]++;
++	WIIMOTE_DISABLE_STATE(wm,WIIMOTE_STATE_EXP_HANDSHAKE);
++	WIIMOTE_ENABLE_STATE(wm,WIIMOTE_STATE_EXP_FAILED);
++	wiiuse_status(wm,NULL);
++}
++
+ void wiiuse_handshake_expansion_start(struct wiimote_t *wm)
+ {
+ 	if(WIIMOTE_IS_SET(wm,WIIMOTE_STATE_EXP) || WIIMOTE_IS_SET(wm,WIIMOTE_STATE_EXP_FAILED) || WIIMOTE_IS_SET(wm,WIIMOTE_STATE_EXP_HANDSHAKE))
+@@ -100,8 +114,17 @@ void wiiuse_handshake_expansion(struct wiimote_t *wm,ubyte *data,uword len)
+ 			wiiuse_read_data(wm,buf,WM_EXP_MEM_CALIBR,EXP_HANDSHAKE_LEN,wiiuse_handshake_expansion);
+ 			break;
+ 		case 3:
+-			if(!data || !len) return;
++			if(!data || len<EXP_HANDSHAKE_LEN) {
++				expansion_failed(wm,data);
++				return;
++			}
+ 			id = BIG_ENDIAN_LONG(*(int*)(&data[220]));
++			/* Not one of Nintendo's: perhaps read too early, so look a few times before taking it for a copy. */
++			if((id&0xffff0000)!=(int)0xa4200000 && exp_tries[wm->unid]<4) {
++				expansion_failed(wm,data);
++				return;
++			}
++			exp_tries[wm->unid] = 0;
+ 
+ 			switch(id) {
+ 				case EXP_ID_CODE_NUNCHUK:
+diff --git a/wiiuse/nunchuk.c b/wiiuse/nunchuk.c
+index 1751ea4..0348759 100644
+--- a/wiiuse/nunchuk.c
++++ b/wiiuse/nunchuk.c
+@@ -46,8 +46,8 @@ int nunchuk_handshake(struct wiimote_t *wm,struct nunchuk_t *nc,ubyte *data,uwor
+ 	//for(i=0;i<len;i++) data[i] = (data[i]^0x17)+0x17;
+ 	if(data[offset]==0xff) {
+ 		if(data[offset+16]==0xff) {
+-			// try to read the calibration data again
+-			wiiuse_read_data(wm,data,WM_EXP_MEM_CALIBR,EXP_HANDSHAKE_LEN,wiiuse_handshake_expansion);
++			// none there: the defaults below. (Reading it again here would write to memory that is about to be freed.)
++			memset(data,0,16);
+ 		} else
+ 			offset += 16;
+ 	}
+diff --git a/wiiuse/wpad.c b/wiiuse/wpad.c
+index 1d31005..0603dfa 100644
+--- a/wiiuse/wpad.c
++++ b/wiiuse/wpad.c
+@@ -2015,6 +2015,26 @@ void WPAD_Accel(int chan, struct vec3w_t *accel)
+ 	*accel = wpaddata[chan].accel;
+ }
+ 
++/* Looks again for an extension that is plugged in but did not answer. Returns 1 if there was one to look for. */
++s32 WPAD_RetryExpansion(s32 chan)
++{
++	u32 level;
++	s32 ret = 0;
++	struct wiimote_t *wm;
++
++	if(chan<0 || chan>=WPAD_MAX_DEVICES) return 0;
++	_CPU_ISR_Disable(level);
++	wm = __wpads[chan];
++	if(wm && WIIMOTE_IS_SET(wm,WIIMOTE_STATE_CONNECTED) && WIIMOTE_IS_SET(wm,WIIMOTE_STATE_HANDSHAKE_COMPLETE)
++		&& WIIMOTE_IS_SET(wm,WIIMOTE_STATE_EXP_FAILED)) {
++		WIIMOTE_DISABLE_STATE(wm,WIIMOTE_STATE_EXP_FAILED);
++		wiiuse_status(wm,NULL);
++		ret = 1;
++	}
++	_CPU_ISR_Restore(level);
++	return ret;
++}
++
+ void WPAD_Expansion(int chan, struct expansion_t *exp)
+ {
+ 	if(chan<0 || chan>=WPAD_MAX_DEVICES || exp==NULL ) return;
