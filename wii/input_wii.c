@@ -273,6 +273,11 @@ static void read_script( void )
 	if( c == 'D' ) add( &now.ship.pitch, -0.6f );
 	if( c == '1' ) now.ship.fire_primary = 1;
 	if( c == '2' ) now.ship.fire_secondary = 1;
+	if( c == 'K' && script_wait == 0 )
+	{
+		Ships[WhoIAm].Object.Mode = DEATH_MODE;
+		Ships[WhoIAm].Timer = 0.0F;
+	}
 }
 
 static void tour( void )
