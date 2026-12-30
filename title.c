@@ -2871,7 +2871,9 @@ MENU	MENU_SelectScreenMode = {
 #ifdef X360
 int Antialiasing = 1;	// 0 none, 1 two samples, 2 four samples: render_xenos.c reads it at the start of a frame
 
-int Relief = 0;	// painted pipes and holes in the walls get real depth, where a level has height maps: too slow on a real 360
+int Relief = 0;	// painted pipes and holes in the walls get real depth, where a level has height maps
+extern bool x360_full_hd( void );
+#define WALLS3D (x360_full_hd() ? "Walls3D1080" : "Walls3D720")	// a choice for each, as they take the most time at 1080 lines
 
 static void SelectAntialiasing( MENUITEM *Item ) { Antialiasing = (Antialiasing + 1) % 3; }
 
@@ -9382,7 +9384,7 @@ void GetGamePrefs( void )
 		Antialiasing = config_get_int( "Antialiasing", 1 );
 		if( Antialiasing < 0 || Antialiasing > 2 )
 			Antialiasing = 1;
-		Relief = config_get_int( "Walls3D", 0 ) != 0;
+		Relief = config_get_int( WALLS3D, !x360_full_hd() ) != 0;
 #else
 		TextScaleSlider.value = config_get_int("TextScale", 0.0F);
 #endif
@@ -9551,7 +9553,7 @@ void SetGamePrefs( void )
 	config_set_int( "TextScale", TextScaleSlider.value );
 #ifdef X360
 	config_set_int( "Antialiasing", Antialiasing );
-	config_set_int( "Walls3D", Relief );
+	config_set_int( WALLS3D, Relief );
 #endif
 	config_set_int( "TimeLimit",			MyTimeLimit.value );
 	config_set_int( "HUDColour", HUDColour );

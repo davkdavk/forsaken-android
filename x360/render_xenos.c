@@ -70,6 +70,7 @@ static XsdkCommandBuffer commands[FRAMES];
 static uint32_t samples;
 extern int Relief;	// title.c: walls with height maps
 _Static_assert( (int) GAME_VERT_PUSH == (int) RELIEF_VERT_PUSH, "one matrix for both" );
+static float relief_eye[3];	// where the camera is, as the walls have it
 static uint32_t most_used, most_words;
 
 static uint32_t frame_copy( const void *from, uint32_t bytes )
@@ -248,6 +249,12 @@ static void start_frame( void )
 	frame_open = true;
 }
 
+bool x360_full_hd( void )
+{
+	const char *name = xsdk_log_path();
+	return name && strstr( name, "1080" );
+}
+
 bool x360_video_init( void )
 {
 	NTSTATUS status;
@@ -261,8 +268,7 @@ bool x360_video_init( void )
 	if( NT_SUCCESS( status ) )
 	{
 		// The same program under a name with 1080 in it tries the larger picture.
-		const char *name = xsdk_log_path();
-		status = xsdk_present_open( name && strstr( name, "1080" ) ? XSDK_DISPLAY_1080P : XSDK_DISPLAY_720P, 3, 1, &width, &height );
+		status = xsdk_present_open( x360_full_hd() ? XSDK_DISPLAY_1080P : XSDK_DISPLAY_720P, 3, 1, &width, &height );
 	}
 	if( !NT_SUCCESS( status ) )
 	{
@@ -446,6 +452,7 @@ static void send_matrix( void )
 		det = m[0][0] * c[0][0] + m[0][1] * c[0][1] + m[0][2] * c[0][2];
 		for( i = 0; det && i < 3; i++ )
 			eye[i] = -(m[3][0] * c[i][0] + m[3][1] * c[i][1] + m[3][2] * c[i][2]) / det;
+		memcpy( relief_eye, eye, sizeof(relief_eye) );
 		xsdk_gpu_set_vertex_constants( GAME_VERT_PUSH + 4, eye, 1 );
 	}
 	matrix_changed = false;
@@ -891,6 +898,32 @@ static bool make_relief( RENDEROBJECT *o )
 	return true;
 }
 
+#define GONE 4600.0f		// how far away walls get flat: relief/make_shaders.py
+#define WALLS_AT_ONCE 7278	// corners: a vertex stream holds at most 65535 words
+
+// Whether any of a wall is near enough to have depth.
+static bool is_near( const LVERTEX *const c[3] )
+{
+	const float mx = (c[0]->x + c[1]->x + c[2]->x) / 3, my = (c[0]->y + c[1]->y + c[2]->y) / 3, mz = (c[0]->z + c[1]->z + c[2]->z) / 3;
+	const float dx = mx - relief_eye[0], dy = my - relief_eye[1], dz = mz - relief_eye[2], away = sqrtf( dx * dx + dy * dy + dz * dz );
+	float size = 0;
+	int k;
+	if( away < GONE )
+		return true;
+	for( k = 0; k < 3; k++ )
+	{
+		const float x = c[k]->x - mx, y = c[k]->y - my, z = c[k]->z - mz, r = x * x + y * y + z * z;
+		if( r > size )
+			size = r;
+	}
+	return away - sqrtf( size ) < GONE;
+}
+
+// The indices of the walls that draw_relief() left alone, for the caller to draw as they are.
+static WORD *rest;
+static uint32_t rest_count, rest_size;
+
+// Draws the near walls of a group with depth.
 static bool draw_relief( RENDEROBJECT *o, int g )
 {
 	const TEXTUREGROUP *group = &o->textureGroups[g];
@@ -899,48 +932,73 @@ static bool draw_relief( RENDEROBJECT *o, int g )
 	const WORD *index = (const WORD *) o->lpIndexBuffer + group->startIndex;
 	const LVERTEX *v = (const LVERTEX *) o->lpVertexBuffer + group->startVert;
 	const uint32_t corners = group->numTriangles * 3;
-	uint32_t at, i, address;
-	wall_t *out;
+	static WORD list[WALLS_AT_ONCE];
+	uint32_t from, i;
+	bool is_set = false;
 
 	if( !make_relief( o ) )
 		return false;
 	all = HEAD( o->lpIndexBuffer )->relief;
 	if( !all->group[g].corners || all->group[g].corners != corners || all->group[g].start != group->startIndex )
 		return false;
-	at = (frame->used + 127) & ~127u;
-	if( at + corners * sizeof(wall_t) > FRAME_BYTES )
-		return false;
-	out = (wall_t *) (frame->memory + at / 4);
-	frame->used = at + corners * sizeof(wall_t);
-	address = xsdk_gpu_address( frame->memory ) + at;
-	for( i = 0; i < corners; i += 3 )
+	if( rest_size < corners )
 	{
-		const LVERTEX *c[3] = { &v[index[i]], &v[index[i + 1]], &v[index[i + 2]] };
-		const int x = (int) ((c[0]->tu + c[1]->tu + c[2]->tu) * (8.0f / 3.0f)) & 7, y = (int) ((c[0]->tv + c[1]->tv + c[2]->tv) * (8.0f / 3.0f)) & 7;
-		const uint8_t *p = t->pieces[y * 8 + x];
-		const uint32_t piece = (uint32_t) p[0] * 31 << 24 | (uint32_t) p[1] * 31 << 16 | (uint32_t) p[2] * 31 << 8 | (uint32_t) p[3] * 31;
-		int k;
-		for( k = 0; k < 3; k++, out++ )
-		{
-			out->x = c[k]->x;
-			out->y = c[k]->y;
-			out->z = c[k]->z;
-			out->color = c[k]->color;
-			out->tu = c[k]->tu;
-			out->tv = c[k]->tv;
-			out->piece = piece;
-		}
+		WORD *more = realloc( rest, corners * sizeof(WORD) );
+		if( !more )
+			return false;
+		rest = more;
+		rest_size = corners;
 	}
-	use_shader( group->colourkey ? RELIEF_CUTOUT : RELIEF, false );
-	xsdk_gpu_set_texture( RELIEF_FRAG_SAMPLER_0_0, &t->texture, &t->sampler );
-	xsdk_gpu_set_texture( RELIEF_FRAG_SAMPLER_0_1, &t->relief, &t->relief_sampler );
-	// A vertex stream holds at most 65535 words.
-	for( i = 0; i < corners; i += 7278 )
+	rest_count = 0;
+	for( from = 0; from < corners; from += WALLS_AT_ONCE )
 	{
-		const uint32_t n = corners - i > 7278 ? 7278 : corners - i;
-		xsdk_gpu_set_vertices( 0, address + i * sizeof(wall_t), n * sizeof(wall_t) );
-		xsdk_gpu_set_vertices( 1, xsdk_gpu_address( all->group[g].memory ) + i * sizeof(lie_t), n * sizeof(lie_t) );
-		xsdk_gpu_draw( XSDK_PRIMITIVE_TRIANGLE_LIST, n );
+		const uint32_t n = corners - from > WALLS_AT_ONCE ? WALLS_AT_ONCE : corners - from, at = (frame->used + 127) & ~127u;
+		wall_t *out = (wall_t *) (frame->memory + at / 4);
+		const bool fits = at + n * sizeof(wall_t) <= FRAME_BYTES;
+		uint32_t near = 0, indices;
+		for( i = 0; i < n; i += 3 )
+		{
+			const WORD *mine = index + from + i;
+			const LVERTEX *const c[3] = { &v[mine[0]], &v[mine[1]], &v[mine[2]] };
+			const int x = (int) ((c[0]->tu + c[1]->tu + c[2]->tu) * (8.0f / 3.0f)) & 7, y = (int) ((c[0]->tv + c[1]->tv + c[2]->tv) * (8.0f / 3.0f)) & 7;
+			const uint8_t *p = t->pieces[y * 8 + x];
+			const uint32_t piece = (uint32_t) p[0] * 31 << 24 | (uint32_t) p[1] * 31 << 16 | (uint32_t) p[2] * 31 << 8 | (uint32_t) p[3] * 31;
+			int k;
+			if( !fits || !is_near( c ) )
+			{
+				memcpy( rest + rest_count, mine, 3 * sizeof(WORD) );
+				rest_count += 3;
+				continue;
+			}
+			// Each corner stays where the second stream has it. Those of far walls are never read.
+			for( k = 0; k < 3; k++ )
+			{
+				wall_t *const to = out + i + k;
+				to->x = c[k]->x;
+				to->y = c[k]->y;
+				to->z = c[k]->z;
+				to->color = c[k]->color;
+				to->tu = c[k]->tu;
+				to->tv = c[k]->tv;
+				to->piece = piece;
+				list[near++] = i + k;
+			}
+		}
+		if( !near )
+			continue;
+		frame->used = at + n * sizeof(wall_t);
+		if( !(indices = frame_copy( list, near * sizeof(WORD) )) )
+			continue;
+		if( !is_set )
+		{
+			use_shader( group->colourkey ? RELIEF_CUTOUT : RELIEF, false );
+			xsdk_gpu_set_texture( RELIEF_FRAG_SAMPLER_0_0, &t->texture, &t->sampler );
+			xsdk_gpu_set_texture( RELIEF_FRAG_SAMPLER_0_1, &t->relief, &t->relief_sampler );
+			is_set = true;
+		}
+		xsdk_gpu_set_vertices( 0, xsdk_gpu_address( frame->memory ) + at, n * sizeof(wall_t) );
+		xsdk_gpu_set_vertices( 1, xsdk_gpu_address( all->group[g].memory ) + from * sizeof(lie_t), n * sizeof(lie_t) );
+		xsdk_gpu_draw_indexed( XSDK_PRIMITIVE_TRIANGLE_LIST, indices, near, false );
 	}
 	return true;
 }
@@ -985,12 +1043,18 @@ static bool draw( RENDEROBJECT *o, uint32_t primitive, bool flat )
 		picture_t *t = group->texture;
 		const uint32_t start = group->startVert * stride;
 		uint32_t count = indices ? group->numTriangles * 3 : group->numVerts - group->startVert, at = 0;
+		const WORD *own = indices ? indices + group->startIndex : NULL;
 
 		if( (int) (indices ? group->numTriangles * 3 : group->numVerts - group->startVert) < (int) step || start >= head->size )
 			continue;
 		if( Relief && t && t->has_relief && !flat && indices && !head->dynamic && !HEAD( indices )->dynamic && !state.blend.on &&
 			primitive == XSDK_PRIMITIVE_TRIANGLE_LIST && draw_relief( o, g ) )
-			continue;
+		{
+			if( !rest_count )
+				continue;
+			count = rest_count;
+			own = rest;
+		}
 		use_shader( !t || !t->ready ? PLAIN : group->colourkey ? CUTOUT : PICTURE, flat );
 		if( t && t->ready )
 			xsdk_gpu_set_texture( PICTURE_FRAG_SAMPLER_0_0, &t->texture, &t->sampler );
@@ -1000,7 +1064,7 @@ static bool draw( RENDEROBJECT *o, uint32_t primitive, bool flat )
 			n -= n % step;
 			if( indices )
 			{
-				const WORD *first = indices + group->startIndex + at;
+				const WORD *first = own + at;
 				uint32_t list;
 				for( i = 0; i < n; i++ )
 					if( first[i] > top ) top = first[i];

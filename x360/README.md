@@ -44,8 +44,9 @@ The same program, copied to a name with `1080` in it (`forsaken-1080.xex`), draw
 ## 3D walls
 
 Pipes, holes and rock painted on the walls can have real depth (parallax mapping), where a picture has a height
-map, so far those of Volcano, some of which other levels share. It slows a real console down too much, so it is off
-unless turned on in Start, Options, Visuals, 3D WALLS.
+map, so far those of Volcano, some of which other levels share. Start, Options, Visuals, 3D WALLS turns it on and off.
+It is on at 720p and off at 1080p until changed, and each remembers its own. Only near walls have it, and each pixel
+takes 7 reads of a picture. The first version did all walls with 15, which was too slow on a real console.
 
     python3 relief/relief.py <Forsaken's data folder> <the 360's data folder>
 
